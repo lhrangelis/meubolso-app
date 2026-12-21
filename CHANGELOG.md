@@ -1,0 +1,26 @@
+# Histórico do MeuBolso
+
+[Voltar ao README](README.md)
+
+## 21 de dezembro de 2026 · Fase 2 em validação
+
+- Integração com Supabase Auth por e-mail e senha. Cadastro, confirmação, recuperação, entrada e saída.
+- Separação do ambiente de demonstração e dos dados pessoais.
+- Persistência relacional de contas, movimentações, orçamentos e metas com políticas por titular. Gravação com controle de revisão.
+- Integração de armazenamento seguro e autenticação local para dispositivos compatíveis.
+- Validação manual na web de cadastro, recebimento de e-mail, login, nova sessão, persistência de despesa e exclusão.
+- [Registro dos testes e pendências](docs/testes.md).
+
+## Fase 1 · Fundação e demonstração
+
+- Projeto Expo e TypeScript, navegação com Expo Router e identidade visual compartilhada.
+- Painel inicial, extrato, formulário de lançamentos, contas, planejamento e Dashboard com gráficos interativos.
+- Dados fictícios de seis meses, cálculos em centavos e separação das transferências próprias.
+- Testes de domínio e prévias web em largura de celular.
+
+## Próximos marcos planejados
+
+1. Concluir a validação de recuperação de acesso, sessões e biometria nos aparelhos físicos.
+2. Revisar o núcleo financeiro e a experiência de uso com base nos testes.
+3. Evoluir a integração bancária em ambiente de teste com dados sintéticos. Validar a disponibilidade do acesso pessoal do Meu Pluggy antes de conectar contas reais.
+4. Implementar conciliação e atualização bancária com credenciais mantidas exclusivamente no servidor.

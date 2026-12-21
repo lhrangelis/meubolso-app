@@ -1,55 +1,78 @@
-# Finanças · Fase 2
+# MeuBolso
 
-Aplicativo de estudo em React Native, Expo SDK 58, Expo Router e TypeScript. O acesso pessoal usa Supabase Auth e PostgreSQL. A demonstração funciona sem login, mantém seis meses de exemplos em memória e não envia dados ao Supabase.
+Aplicativo de finanças pessoais para acompanhar saldos, registrar despesas e entender para onde vai o dinheiro. O projeto reúne uma interface em React Native e uma camada de persistência em PostgreSQL com Supabase Auth.
 
-## Usar a conta pessoal
+**Fase 2 · validação web concluída nos fluxos principais · testes em aparelhos físicos pendentes**
 
-1. Execute **Previa.cmd** na pasta do projeto se o servidor da porta 3000 ainda não estiver iniciado. Abra [a prévia no PC](http://localhost:3000).
-2. Em **Criar conta**, use o endereço que participa da organização do Supabase e uma senha exclusiva de pelo menos 12 caracteres. O cadastro do aplicativo é separado do acesso administrativo ao Supabase.
-3. Abra o link de confirmação no PC com o servidor local ativo. Volte ao app e entre com e-mail e senha. O primeiro acesso cria uma conta manual com saldo zero. Para redefinir a senha, selecione **Esqueci a senha** e abra o link no mesmo PC.
-4. Para conferir a persistência, registre uma movimentação de teste, saia e entre novamente. No segundo dispositivo use **Atualizar dados** no fim do Início. A atualização entre dispositivos é manual. Uma gravação com versão antiga é rejeitada. Recarregue e confira o extrato antes de repetir a operação.
-5. O navegador mantém a sessão apenas em memória. No celular com biometria cadastrada, o token de renovação fica no SecureStore. Após cinco minutos de inatividade ou ao ir para segundo plano, o app solicita autenticação local ou encerra a sessão se o recurso estiver indisponível. Use uma build de desenvolvimento para testar Face ID. 
+<p align="center">
+  <img src="docs/telas/Inicio.png" width="30%" alt="Início com saldo consolidado e orçamento de alimentação" />
+  <img src="docs/telas/Dashboard.png" width="30%" alt="Receitas e despesas dos últimos seis meses" />
+  <img src="docs/telas/Categorias.png" width="30%" alt="Distribuição de gastos por categoria e participação percentual" />
+</p>
 
-O envio padrão de e-mail do Supabase tem [limites e restrição de destinatários à equipe](https://supabase.com/docs/guides/auth/auth-smtp). Não adicione pessoas à organização para testar o app. Para distribuir o produto será necessário configurar o serviço de e-mail e substituir localhost pelos domínios e links de produção.
+As imagens mostram a versão web em largura de celular com dados fictícios. A interface ainda usa o título **Finanças**.
 
-## Configuração para outra cópia
+## Experimentar sem cadastro
 
-A migração em [supabase/migrations](supabase/migrations/202612210001_financas.sql) já foi aplicada ao projeto atual. Em outro projeto vazio, aplique-a uma única vez e mantenha o esquema financas fora dos esquemas expostos. Configure a Site URL de desenvolvimento como http://localhost:3000 e defina em .env.local apenas EXPO_PUBLIC_SUPABASE_URL e EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY (chave sb_publishable_). Não use chaves administrativas. Sem essas variáveis, a demonstração continua disponível.
+Com Git, Node.js 24 e npm instalados, execute os comandos abaixo no PowerShell.
 
-O cliente chama financas_read e financas_write com as permissões do usuário. O servidor determina o titular pela sessão. O envio grava uma alteração por transação com controle de revisão. A leitura atual carrega o histórico completo do usuário, adequada ao piloto. Antes de ampliar o volume, adote paginação e agregações no servidor.
+```powershell
+git clone https://github.com/lhrangelis/meubolso-app.git
+cd meubolso-app
+npm.cmd ci
+npm.cmd run preview
+```
 
-## Executar no Windows
+Abra [localhost:3000](http://localhost:3000) e escolha **Explorar demonstração**. Os exemplos cobrem seis meses e ficam em memória. Recarregar a página restaura os dados iniciais. Em outros terminais, use `npm` no lugar de `npm.cmd`.
 
-As dependências já estão instaladas neste computador. Em uma cópia nova, instale o Node 24 LTS e execute `npm.cmd ci` na pasta do projeto.
+**Experimente este fluxo** — No Dashboard, selecione um mês e toque na categoria Alimentação. Confira os lançamentos que compõem o total no Extrato. Registre uma nova despesa no mesmo mês e veja o impacto em Planejar.
 
-1. Abra **Iniciar.cmd** nesta pasta ou rode `npm.cmd start` no PowerShell. Deixe o terminal aberto. Para testar no celular, use o servidor de rede local com QR, aceitando outra porta se necessário.
-2. Coloque o computador e o celular na mesma rede Wi-Fi confiável. Instale o Expo Go compatível com o SDK 58.
-3. No Android, abra o leitor de QR do Expo Go. No iPhone, entre na mesma conta gratuita do Expo Go e da CLI (execute `npx.cmd expo login` no PC antes de iniciar) e leia o QR pela câmera. Veja o [guia do Expo](https://docs.expo.dev/tutorial/create-your-first-app/).
-4. Para testar no navegador, pressione **w** no terminal. Encerre o servidor com **Ctrl+C**.
+## Funcionalidades
 
-## Roteiro de teste da demonstração em cada plataforma
+| Área | O que é possível fazer |
+| --- | --- |
+| Início | Ver saldo consolidado, receitas, despesas, orçamento em destaque e lançamentos recentes. |
+| Extrato | Buscar pela descrição, filtrar por conta, mês, tipo e categoria, editar e excluir registros. |
+| Adicionar | Registrar receita, despesa ou transferência entre contas próprias. |
+| Dashboard | Comparar seis meses, conferir resultado, percentual poupado, média de gastos e composição por categoria. |
+| Planejar | Definir limites mensais e atualizar o progresso de metas. |
+| Contas | Criar e editar contas manuais, consultar saldos individuais e abrir extratos. |
 
-Escolha **Explorar demonstração** na tela de acesso.
+<p align="center">
+  <img src="docs/telas/Extrato.png" width="23%" alt="Extrato de movimentações" />
+  <img src="docs/telas/Adicionar.png" width="23%" alt="Formulário de lançamento" />
+  <img src="docs/telas/Planejamento.png" width="23%" alt="Orçamentos mensais" />
+  <img src="docs/telas/Contas.png" width="23%" alt="Saldos de duas contas" />
+</p>
 
-- Em Dashboard, selecione uma conta e toque numa barra para mudar o mês. Toque numa linha do gráfico de categorias para conferir os gastos no Extrato.
-- Em Contas, crie uma carteira com saldo zero. Pelo botão +, transfira R$ 50 da conta pessoal. Confira que o saldo consolidado continua igual.
-- Em Planejar, ajuste o limite de alimentação. Registre uma compra nessa categoria e confira o novo saldo do orçamento. Crie uma meta e atualize o valor acumulado.
-- Toque em um lançamento no Extrato para editá-lo ou excluí-lo.
-- Em Início, toque em Reiniciar demonstração e escolha Começar só com R$ 1.000. Essa opção substitui os dados da sessão.
-- Selecione Adicionar lançamento. Tente zero e verifique a mensagem de erro. Volte sem salvar e confira que o saldo permaneceu igual.
-- Registre 45,00 com descrição Almoço. Confira R$ 955,00 em saldo, R$ 45,00 em despesas e uma única saída no extrato.
-- Oculte e revele os valores pelo olho. Reinicie a demonstração e confirme o retorno ao saldo inicial.
+## Desenvolvimento
 
-## Como estudar o projeto
+| Camada | Tecnologia |
+| --- | --- |
+| Interface e navegação | Expo SDK 58, React Native 0.88, TypeScript e Expo Router |
+| Visualizações | React Native SVG e componentes próprios |
+| Acesso pessoal | Supabase Auth, Expo SecureStore e LocalAuthentication |
+| Persistência | PostgreSQL, funções SQL e políticas por usuário |
+| Qualidade | TypeScript estrito, ESLint, Node Test Runner e PGlite |
 
-| Arquivo | Conceito para quem vem do Delphi |
-|---|---|
-| [Tela inicial](src/app/index.tsx) | O componente descreve a tela a partir do estado, sem atribuir texto a cada controle manualmente. |
-| [Adicionar e editar](src/app/despesa.tsx) | O evento de salvar valida a entrada, registra o lançamento e volta ao painel. |
-| [Estado](src/state/ledger.tsx) | O contexto fornece a mesma lista às telas durante a sessão. |
-| [Regras financeiras](src/domain/ledger.ts) | Funções puras convertem valores e calculam saldo em centavos. |
-| [Testes](tests/ledger.test.mjs) | Exercitam as regras sem precisar abrir o aplicativo. |
+O modo pessoal começa com saldo zero e exige conexão para salvar. A atualização entre dispositivos é manual. O modo demonstração e o modo pessoal têm estados separados. A integração bancária via Meu Pluggy está no planejamento.
 
-Execute `npm.cmd test`, `npm.cmd run typecheck` e `npm.cmd run lint` antes de cada commit. A exportação com `npx.cmd expo export --platform all` verifica o empacotamento, sem criar APK ou IPA.
+## Documentação
 
-O repositório é local. O teste de PostgreSQL usa PGlite com duas identidades simuladas. A integração com Meu Pluggy fica para uma fase posterior. Mantenha segredos fora do aplicativo e do histórico Git.
+- [Instalação, Supabase, autenticação e dispositivos](docs/configuracao.md)
+- [Arquitetura, modelo de dados e regras financeiras](docs/arquitetura.md)
+- [Testes executados e roteiro de validação física](docs/testes.md)
+- [Histórico de entregas e próximos marcos](CHANGELOG.md)
+
+## Verificar o projeto
+
+```powershell
+npm.cmd run typecheck
+npm.cmd run lint
+npm.cmd test
+npx.cmd expo export --platform all
+```
+
+Os testes usam PostgreSQL local em memória e dispensam credenciais. A exportação verifica os pacotes JavaScript para Android, iOS e web. A instalação e a execução em aparelhos são verificadas separadamente.
+
+Projeto de portfólio de [lhrangelis](https://github.com/lhrangelis). Consulte a [licença incluída no projeto](LICENSE).
