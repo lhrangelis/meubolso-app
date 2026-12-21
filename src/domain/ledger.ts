@@ -1,4 +1,12 @@
+export const categoryNames = [
+  'Alimentação',
+  'Transporte',
+  'Compras',
+  'Outros',
+] as const;
+export type Category = (typeof categoryNames)[number];
 export type Entry = {
+  category: Category;
   id: string;
   title: string;
   cents: number;
