@@ -1,4 +1,4 @@
-# Testes e aceite das fases 2 e 3
+# Testes e aceite das fases 2 a 4
 
 [Voltar ao README](../README.md) · [Preparar ambiente](configuracao.md)
 
@@ -55,3 +55,10 @@ Repita em Android e iPhone com valores fictícios. Em cada execução, registre 
 ## Exercício isolado na demonstração
 
 Em **Início**, selecione **Reiniciar demonstração** e depois **Começar só com R$ 1.000**. Registre uma despesa de R$ 45,00 e confira o saldo de R$ 955,00. Crie uma segunda conta com saldo zero e transfira R$ 100,00 para ela. A primeira conta deve exibir R$ 855,00, a segunda R$ 100,00 e o consolidado R$ 955,00.
+
+## Fase 4 · Validação manual
+
+- [ ] Em Dashboard → Fluxo, comparar o período indicado com o Extrato e repetir com uma única conta.
+- [ ] Em Saldos, tocar nos meses, alternar contas e conferir o saldo mais recente com Contas. Conferir a projeção com as premissas do histórico de entregas.
+- [ ] Em Planejamento, ultrapassar o limite de uma categoria e registrar uma despesa em outra sem orçamento. Conferir o alerta e os dois totais.
+- [ ] Ocultar os valores pelo Início e conferir que os novos gráficos, totais e alertas ficam ocultos.

@@ -226,3 +226,76 @@ export function sample(empty = false): Data {
     ],
   };
 }
+
+export function periodInsights(
+  accounts: Account[],
+  entries: Entry[],
+  month: number,
+  account = '',
+  today = new Date(),
+) {
+  const active = month === monthOf(today.getTime());
+  const days = monthDate(month + 1, 0).getDate();
+  const elapsed = active ? today.getDate() : days;
+  const previousDays = Math.min(
+    active ? elapsed : 31,
+    monthDate(month, 0).getDate(),
+  );
+  const cutoff = monthDate(month, elapsed + 1).getTime();
+  const scoped = entries.filter(
+    (e) =>
+      e.at < cutoff && (!account || e.account === account || e.to === account),
+  );
+  const previous = totals(
+    select(scoped, month - 1).filter(
+      (e) => new Date(e.at).getDate() <= previousDays,
+    ),
+  );
+  const now = totals(select(scoped, month));
+  // Cada saldo inicial é a base anterior ao histórico da conta.
+  const changes = Array<number>(6).fill(0);
+  changes[0] = accounts.reduce(
+    (sum, a) => sum + (!account || a.id === account ? a.opening : 0),
+    0,
+  );
+  for (const e of scoped) {
+    const bucket = Math.max(0, monthOf(e.at) - month + 5);
+    if (e.kind === 'Transferência' && !account) continue;
+    changes[bucket] +=
+      e.kind === 'Receita' || e.to === account ? e.cents : -e.cents;
+  }
+  let closing = 0;
+  const history = changes.map((delta, i) => ({
+    month: month - 5 + i,
+    balance: (closing += delta),
+  }));
+  const projection =
+    active && elapsed >= 7 && elapsed < days && now.spent > 0
+      ? closing - Math.round((now.spent * (days - elapsed)) / elapsed)
+      : null;
+  return { history, projection, previous, previousDays, elapsed, now, active };
+}
+
+export function budgetSummary(
+  items: Budget[],
+  expenses: ReturnType<typeof byCategory>,
+) {
+  const limits = new Map(items.map((b) => [b.category, b.limit]));
+  let covered = 0,
+    outside = 0,
+    exceeded = 0;
+  for (const { category, value } of expenses) {
+    const limit = limits.get(category);
+    if (limit === undefined) outside += value;
+    else {
+      covered += value;
+      if (value > limit) exceeded++;
+    }
+  }
+  return {
+    limit: items.reduce((sum, b) => sum + b.limit, 0),
+    covered,
+    outside,
+    exceeded,
+  };
+}

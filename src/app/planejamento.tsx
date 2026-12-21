@@ -19,6 +19,7 @@ import {
   parseCents,
   select,
   byCategory,
+  budgetSummary,
   type Category,
   type Goal,
 } from '../domain/ledger';
@@ -38,6 +39,7 @@ export default function Planning() {
   const budget = mode === 'Orçamentos';
   const items = budgets.filter((b) => b.month === month);
   const expenses = byCategory(select(entries, month));
+  const summary = budgetSummary(items, expenses);
   function choose(c: Category) {
     pick(c);
     const existing = items.find((i) => i.category === c);
@@ -106,6 +108,34 @@ export default function Planning() {
             edit(false);
           }}
         />
+      )}
+      {budget && !editing && !hidden && summary.limit > 0 && (
+        <Card>
+          <View style={s.spread}>
+            <Text style={s.body}>Orçamento do mês</Text>
+            <Text style={s.badge}>
+              {Math.round((summary.covered * 100) / summary.limit)}% usado
+            </Text>
+          </View>
+          <Text style={s.amount}>
+            {amount(summary.covered)} de {amount(summary.limit)}
+          </Text>
+          <Bar
+            ratio={Math.min(1, summary.covered / summary.limit)}
+            tint={summary.covered > summary.limit ? color.expense : color.brand}
+          />
+          {summary.exceeded > 0 && (
+            <Text style={[s.label, { color: color.expense }]}>
+              {summary.exceeded === 1
+                ? '1 categoria acima do limite'
+                : summary.exceeded + ' categorias acima do limite'}
+            </Text>
+          )}
+          <View style={s.spread}>
+            <Text style={s.muted}>Gastos sem orçamento</Text>
+            <Text style={s.amount}>{amount(summary.outside)}</Text>
+          </View>
+        </Card>
       )}
       {editing ? (
         <Card>

@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  periodInsights,
+  budgetSummary,
   balance,
   totals,
   parseCents,
@@ -120,4 +122,86 @@ test('transferência editada e excluída, limites do mês e consolidado', () => 
   rows.splice(1, 1);
   assert.equal(balance(a, rows), 150000);
   assert.equal(balance(b, rows), 8000);
+});
+
+const january = 2026 * 12;
+const accounts = [
+  { id: 'a', opening: 1000 },
+  { id: 'b', opening: 200 },
+];
+function entry(month, day, cents, to) {
+  return {
+    account: 'a',
+    at: monthDate(month, day).getTime(),
+    kind: to ? 'Transferência' : 'Despesa',
+    cents,
+    to,
+  };
+}
+test('janeiro compara até o mesmo dia de dezembro e projeta em centavos', () => {
+  const rows = [
+    entry(january - 1, 10, 100),
+    entry(january - 1, 11, 200),
+    entry(january, 10, 401),
+    entry(january, 11, 500),
+  ];
+  const data = periodInsights(
+    accounts,
+    rows,
+    january,
+    '',
+    monthDate(january, 10),
+  );
+  assert.equal(data.previous.spent, 100);
+  assert.equal(data.now.spent, 401);
+  assert.equal(data.history.at(-1).balance, 499);
+  assert.equal(data.projection, -343);
+});
+test('histórico preserva saldo anterior à janela e neutraliza transferências somente no consolidado', () => {
+  const rows = [entry(january - 8, 1, 100), entry(january, 2, 300, 'b')];
+  const read = (id) =>
+    periodInsights(accounts, rows, january, id, monthDate(january + 1, 2));
+  assert.deepEqual(
+    read('').history.map((p) => p.balance),
+    [1100, 1100, 1100, 1100, 1100, 1100],
+  );
+  assert.equal(read('a').history.at(-1).balance, 600);
+  assert.equal(read('b').history.at(-1).balance, 500);
+  assert.equal(read('b').now.income, 0);
+  assert.equal(read('a').projection, null);
+});
+test('respeita fevereiro bissexto e oculta estimativas sem base ou no fechamento', () => {
+  const march = 2024 * 12 + 2;
+  const read = (day) =>
+    periodInsights(
+      accounts,
+      [entry(march, 1, 700), entry(march - 1, 29, 25)],
+      march,
+      '',
+      monthDate(march, day),
+    );
+  assert.equal(read(30).previousDays, 29);
+  assert.equal(read(30).previous.spent, 25);
+  assert.equal(read(6).projection, null);
+  assert.equal(read(7).projection, -1925);
+  assert.equal(read(31).projection, null);
+  assert.equal(
+    periodInsights(accounts, [], march, '', monthDate(march, 10)).projection,
+    null,
+  );
+});
+test('alerta por categoria mesmo abaixo do limite total e isola gastos sem orçamento', () => {
+  assert.deepEqual(
+    budgetSummary(
+      [
+        { category: 'A', limit: 100 },
+        { category: 'B', limit: 500 },
+      ],
+      [
+        { category: 'A', value: 150 },
+        { category: 'C', value: 200 },
+      ],
+    ),
+    { covered: 150, outside: 200, exceeded: 1, limit: 600 },
+  );
 });

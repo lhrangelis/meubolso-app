@@ -2,9 +2,18 @@ import { useState } from 'react';
 import { View, Pressable, Text } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { s, color, Icon } from '../ui';
-import { AccountPicker, Page, Card, Period, goStatement } from '../shared';
+import { Comparison, Balances } from '../insights';
+import {
+  Choices,
+  AccountPicker,
+  Page,
+  Card,
+  Period,
+  goStatement,
+} from '../shared';
 import { useLedger } from '../state/ledger';
 import {
+  periodInsights,
   byCategory,
   current,
   select,
@@ -48,9 +57,11 @@ function percent(n: number) {
   return (100 * n).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%';
 }
 export default function Dashboard() {
-  const { entries, hidden, amount } = useLedger();
+  const { accounts, entries, hidden, amount } = useLedger();
   const [month, change] = useState(current());
   const [account, pick] = useState('');
+  const [view, tab] = useState('Fluxo');
+  const data = periodInsights(accounts, entries, month, account);
   const rows = select(entries, month, account);
   const { income, spent, result, count } = totals(rows);
   const groups = byCategory(rows).filter((g) => g.value > 0);
@@ -66,6 +77,9 @@ export default function Dashboard() {
     <Page title="Dashboard">
       <Period month={month} change={change} />
       <AccountPicker id={account} change={pick} all />
+      {!hidden && (
+        <Choices items={['Fluxo', 'Saldos']} value={view} change={tab} />
+      )}
       {hidden ? (
         <Card>
           <Text style={s.body}>Valores ocultos</Text>
@@ -73,6 +87,8 @@ export default function Dashboard() {
             Use o olho no Início para exibir as estatísticas.
           </Text>
         </Card>
+      ) : view === 'Saldos' ? (
+        <Balances key={month + ':' + account} data={data} />
       ) : (
         <>
           <Card>
@@ -108,6 +124,7 @@ export default function Dashboard() {
               ))}
             </View>
           </Card>
+          <Comparison data={data} />
           <Card>
             <View style={s.spread}>
               <Text style={s.body}>Receitas e despesas</Text>
@@ -297,7 +314,7 @@ export default function Dashboard() {
           </Card>
           <Text style={s.muted}>
             Resultado = receitas menos despesas. Transferências entre contas
-            próprias ficam fora dos gráficos.
+            próprias afetam apenas os saldos individuais.
           </Text>
         </>
       )}

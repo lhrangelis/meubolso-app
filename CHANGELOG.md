@@ -2,6 +2,13 @@
 
 [Voltar ao README](README.md)
 
+## 21 de dezembro de 2026 · Fase 4 em desenvolvimento
+
+- O Dashboard compara receitas, despesas e resultado com o mês anterior. No mês atual, a comparação termina no mesmo dia ou no último dia disponível do mês anterior.
+- A aba Saldos exibe seis meses por conta ou no consolidado. Como as contas ainda não têm data de abertura, todo saldo inicial entra na base histórica.
+- A partir do dia 7 e até a véspera do fechamento, a projeção desconta do saldo atual a média diária das despesas registradas multiplicada pelos dias restantes. Supõe que não haverá novas receitas ou transferências. Sem despesas, a estimativa fica indisponível.
+- Planejamento separa gastos das categorias com limite e sem limite. O alerta considera cada categoria individualmente.
+
 ## 21 de dezembro de 2026 · Fase 3 em validação
 
 - Criação e renomeação de categorias pessoais ao adicionar ou editar despesas. Integração com filtros, gráficos e orçamentos.

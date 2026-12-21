@@ -2,7 +2,7 @@
 
 Aplicativo de finanças pessoais para acompanhar saldos, registrar despesas e entender para onde vai o dinheiro. O projeto reúne uma interface em React Native e uma camada de persistência em PostgreSQL com Supabase Auth.
 
-**Fase 3 · núcleo financeiro em validação · testes em aparelhos físicos pendentes**
+**Fase 4 · Dashboard e planejamento em desenvolvimento · testes em aparelhos físicos pendentes**
 
 <p align="center">
   <img src="docs/telas/Inicio.png" width="30%" alt="Início com saldo consolidado e orçamento de alimentação" />
@@ -34,7 +34,7 @@ Abra [localhost:3000](http://localhost:3000) e escolha **Explorar demonstração
 | Início | Ver saldo consolidado, receitas, despesas, orçamento em destaque e lançamentos recentes. |
 | Extrato | Buscar pela descrição, filtrar por conta, mês, tipo e categoria, editar e excluir registros. |
 | Adicionar | Registrar receita, despesa ou transferência entre contas próprias. Criar e renomear categorias de despesa em **Gerenciar categorias**. |
-| Dashboard | Comparar seis meses, conferir resultado, percentual poupado, média de gastos e composição por categoria. |
+| Dashboard | Comparar períodos em Fluxo e consultar seis meses de saldos e a projeção de fechamento em Saldos. |
 | Planejar | Definir limites mensais e atualizar o progresso de metas. |
 | Contas | Criar e editar contas manuais, consultar saldos individuais e abrir extratos. |
 
