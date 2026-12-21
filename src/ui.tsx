@@ -63,7 +63,7 @@ export function Icon({
     </Svg>
   );
 }
-export function Brand() {
+export function Brand({ badge = 'Demonstração' }: { badge?: string }) {
   return (
     <View style={s.spread}>
       <View style={[s.row, { gap: 9 }]}>
@@ -76,7 +76,7 @@ export function Brand() {
         </Svg>
         <Text style={[s.title, { fontSize: 24 }]}>Finanças</Text>
       </View>
-      <Text style={s.badge}>Demonstração</Text>
+      <Text style={s.badge}>{badge}</Text>
     </View>
   );
 }

@@ -29,7 +29,18 @@ function Ribbon() {
 }
 
 export default function Home() {
-  const { entries, hidden, hide, amount, total, set, budgets } = useLedger();
+  const {
+    entries,
+    hidden,
+    hide,
+    amount,
+    total,
+    set,
+    budgets,
+    privateMode,
+    leave,
+    refresh,
+  } = useLedger();
   const [reset, ask] = useState(false);
   const month = current(),
     rows = select(entries, month),
@@ -44,7 +55,7 @@ export default function Home() {
   const top = limits[0];
   return (
     <Page>
-      <Brand />
+      <Brand badge={privateMode ? 'Pessoal' : 'Demonstração'} />
       <View style={[s.card, { padding: 18, gap: 12 }]}>
         <Ribbon />
         <View style={s.row}>
@@ -123,30 +134,41 @@ export default function Home() {
         <LinkText label="Ver extrato" press={() => goStatement(month)} />
       </View>
       <List rows={rows.slice(0, 3)} />
-      <Text style={s.muted}>
-        Dados fictícios. Ao recarregar, a demonstração volta ao estado inicial.
-      </Text>
-      {!reset ? (
-        <LinkText label="Reiniciar demonstração" press={() => ask(true)} />
+      {privateMode ? (
+        <View style={s.spread}>
+          <LinkText label="Atualizar dados" press={() => void refresh()} />
+          <LinkText label="Sair da conta" press={leave} />
+        </View>
       ) : (
-        <Card>
-          <Text style={s.body}>Substituir todos os dados da sessão?</Text>
-          <LinkText
-            label="Restaurar exemplos"
-            press={() => {
-              set(sample());
-              ask(false);
-            }}
-          />
-          <LinkText
-            label="Começar só com R$ 1.000"
-            press={() => {
-              set(sample(true));
-              ask(false);
-            }}
-          />
-          <LinkText label="Cancelar" press={() => ask(false)} />
-        </Card>
+        <>
+          <Text style={s.muted}>
+            Dados fictícios. Ao recarregar, a demonstração volta ao estado
+            inicial.
+          </Text>
+          {!reset ? (
+            <LinkText label="Reiniciar demonstração" press={() => ask(true)} />
+          ) : (
+            <Card>
+              <Text style={s.body}>Substituir todos os dados da sessão?</Text>
+              <LinkText
+                label="Restaurar exemplos"
+                press={() => {
+                  set(sample());
+                  ask(false);
+                }}
+              />
+              <LinkText
+                label="Começar só com R$ 1.000"
+                press={() => {
+                  set(sample(true));
+                  ask(false);
+                }}
+              />
+              <LinkText label="Cancelar" press={() => ask(false)} />
+            </Card>
+          )}
+          <LinkText label="Voltar ao acesso" press={leave} />
+        </>
       )}
     </Page>
   );

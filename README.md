@@ -1,6 +1,22 @@
-# Finanças · Fase 1
+# Finanças · Fase 2
 
-Aplicativo de estudo em React Native, Expo SDK 58, Expo Router e TypeScript. A demonstração abre com duas contas e seis meses de exemplos. Os lançamentos ficam na memória e desaparecem ao recarregar. Cada dispositivo tem sua própria sessão. Não insira dados reais.
+Aplicativo de estudo em React Native, Expo SDK 58, Expo Router e TypeScript. O acesso pessoal usa Supabase Auth e PostgreSQL. A demonstração funciona sem login, mantém seis meses de exemplos em memória e não envia dados ao Supabase.
+
+## Usar a conta pessoal
+
+1. Execute **Previa.cmd** na pasta do projeto se o servidor da porta 3000 ainda não estiver iniciado. Abra [a prévia no PC](http://localhost:3000).
+2. Em **Criar conta**, use o endereço que participa da organização do Supabase e uma senha exclusiva de pelo menos 12 caracteres. O cadastro do aplicativo é separado do acesso administrativo ao Supabase.
+3. Abra o link de confirmação no PC com o servidor local ativo. Volte ao app e entre com e-mail e senha. O primeiro acesso cria uma conta manual com saldo zero. Para redefinir a senha, selecione **Esqueci a senha** e abra o link no mesmo PC.
+4. Para conferir a persistência, registre uma movimentação de teste, saia e entre novamente. No segundo dispositivo use **Atualizar dados** no fim do Início. A atualização entre dispositivos é manual. Uma gravação com versão antiga é rejeitada. Recarregue e confira o extrato antes de repetir a operação.
+5. O navegador mantém a sessão apenas em memória. No celular com biometria cadastrada, o token de renovação fica no SecureStore. Após cinco minutos de inatividade ou ao ir para segundo plano, o app solicita autenticação local ou encerra a sessão se o recurso estiver indisponível. Use uma build de desenvolvimento para testar Face ID. 
+
+O envio padrão de e-mail do Supabase tem [limites e restrição de destinatários à equipe](https://supabase.com/docs/guides/auth/auth-smtp). Não adicione pessoas à organização para testar o app. Para distribuir o produto será necessário configurar o serviço de e-mail e substituir localhost pelos domínios e links de produção.
+
+## Configuração para outra cópia
+
+A migração em [supabase/migrations](supabase/migrations/202612210001_financas.sql) já foi aplicada ao projeto atual. Em outro projeto vazio, aplique-a uma única vez e mantenha o esquema financas fora dos esquemas expostos. Configure a Site URL de desenvolvimento como http://localhost:3000 e defina em .env.local apenas EXPO_PUBLIC_SUPABASE_URL e EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY (chave sb_publishable_). Não use chaves administrativas. Sem essas variáveis, a demonstração continua disponível.
+
+O cliente chama financas_read e financas_write com as permissões do usuário. O servidor determina o titular pela sessão. O envio grava uma alteração por transação com controle de revisão. A leitura atual carrega o histórico completo do usuário, adequada ao piloto. Antes de ampliar o volume, adote paginação e agregações no servidor.
 
 ## Executar no Windows
 
@@ -11,7 +27,9 @@ As dependências já estão instaladas neste computador. Em uma cópia nova, ins
 3. No Android, abra o leitor de QR do Expo Go. No iPhone, entre na mesma conta gratuita do Expo Go e da CLI (execute `npx.cmd expo login` no PC antes de iniciar) e leia o QR pela câmera. Veja o [guia do Expo](https://docs.expo.dev/tutorial/create-your-first-app/).
 4. Para testar no navegador, pressione **w** no terminal. Encerre o servidor com **Ctrl+C**.
 
-## Roteiro de teste em cada plataforma
+## Roteiro de teste da demonstração em cada plataforma
+
+Escolha **Explorar demonstração** na tela de acesso.
 
 - Em Dashboard, selecione uma conta e toque numa barra para mudar o mês. Toque numa linha do gráfico de categorias para conferir os gastos no Extrato.
 - Em Contas, crie uma carteira com saldo zero. Pelo botão +, transfira R$ 50 da conta pessoal. Confira que o saldo consolidado continua igual.
@@ -34,4 +52,4 @@ As dependências já estão instaladas neste computador. Em uma cópia nova, ins
 
 Execute `npm.cmd test`, `npm.cmd run typecheck` e `npm.cmd run lint` antes de cada commit. A exportação com `npx.cmd expo export --platform all` verifica o empacotamento, sem criar APK ou IPA.
 
-O repositório é local. Supabase, autenticação, persistência, biometria e Meu Pluggy ficam para fases posteriores. Mantenha segredos fora do aplicativo e do histórico Git.
+O repositório é local. O teste de PostgreSQL usa PGlite com duas identidades simuladas. A integração com Meu Pluggy fica para uma fase posterior. Mantenha segredos fora do aplicativo e do histórico Git.

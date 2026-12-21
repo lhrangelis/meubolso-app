@@ -2,7 +2,7 @@ import { router, Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View, Text, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LedgerProvider } from '../state/ledger';
+import { Access } from '../backend/access';
 import { s, color, Icon } from '../ui';
 
 const links = [
@@ -15,7 +15,7 @@ const links = [
 export default function Layout() {
   const path = usePathname();
   return (
-    <LedgerProvider>
+    <Access>
       <StatusBar style="dark" />
       <View style={s.page}>
         <Stack
@@ -85,6 +85,6 @@ export default function Layout() {
           </SafeAreaView>
         )}
       </View>
-    </LedgerProvider>
+    </Access>
   );
 }

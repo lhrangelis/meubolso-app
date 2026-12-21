@@ -1,0 +1,81 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { PGlite } from '@electric-sql/pglite';
+
+test('PostgreSQL: isolamento por titular, referências, atomicidade e conflitos', async () => {
+  const db = new PGlite();
+  try {
+    const a = '00000000-0000-4000-8000-000000000001',
+      b = '00000000-0000-4000-8000-000000000002';
+    await db.exec(`create role anon; create role authenticated; create schema auth; grant usage on schema auth to authenticated;
+ create table auth.users(id uuid primary key); insert into auth.users values ('${a}'),('${b}');
+ create function auth.uid() returns uuid language sql stable as $$select current_setting('request.jwt.claim.sub',true)::uuid$$;`);
+    await db.exec(
+      (
+        await readFile('supabase/migrations/202612210001_financas.sql', 'utf8')
+      ).trim(),
+    );
+    const read = async () =>
+      (await db.query('select public.financas_read() as data')).rows[0].data;
+    const write = (revision, resource, row, remove = false) =>
+      db.query('select public.financas_write($1,$2,$3,$4)', [
+        revision,
+        resource,
+        JSON.stringify(row),
+        remove,
+      ]);
+    await db.exec('set role anon');
+    await assert.rejects(read(), { code: '42501' });
+    await db.exec(
+      `reset role;set role authenticated;set request.jwt.claim.sub='${a}'`,
+    );
+    await write(0, 'accounts', { id: '1', name: 'Conta A', opening: 100000 });
+    await write(1, 'accounts', { id: '2', name: 'Reserva', opening: 0 });
+    const transfer = {
+      id: 'abc',
+      kind: 'Transferência',
+      title: 'Reserva',
+      account: '1',
+      destination: '2',
+      category: 'Outros',
+      cents: 4500,
+      booked: '2026-01-01',
+    };
+    await write(2, 'entries', transfer);
+    await write(3, 'goals', {
+      id: '1',
+      name: 'Viagem',
+      target: 1000,
+      saved: 0,
+    });
+    await write(4, 'budgets', {
+      month: 24300,
+      category: 'Outros',
+      ceiling: 5000,
+    });
+    await assert.rejects(write(4, 'entries', transfer), /revision_conflict/);
+    await db.exec(`set request.jwt.claim.sub='${b}'`);
+    assert.deepEqual(await read(), {
+      revision: 0,
+      accounts: [],
+      goals: [],
+      budgets: [],
+      entries: [],
+    });
+    await assert.rejects(
+      db.exec(`insert into financas.accounts values ('${a}','9','Outro',0)`),
+      { code: '42501' },
+    );
+    await write(0, 'accounts', { id: '1', name: 'Conta B', opening: 0 });
+    await assert.rejects(write(1, 'entries', transfer), { code: '23503' });
+    assert.equal((await read()).revision, 1);
+    await db.exec('delete from financas.entries');
+    await db.exec(`set request.jwt.claim.sub='${a}'`);
+    assert.equal((await read()).entries.length, 1);
+    await write(5, 'entries', { id: 'abc' }, true);
+    assert.equal((await read()).entries.length, 0);
+  } finally {
+    await db.close();
+  }
+});

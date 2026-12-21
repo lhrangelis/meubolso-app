@@ -91,8 +91,7 @@ export default function Accounts() {
             </Card>
           ))}
           <Text style={s.muted}>
-            Contas manuais da demonstração. Os saldos incluem as transferências
-            entre elas.
+            Contas manuais. Os saldos incluem as transferências entre elas.
           </Text>
         </>
       )}
