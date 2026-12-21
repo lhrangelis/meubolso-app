@@ -1,4 +1,4 @@
-# Testes e aceite da Fase 2
+# Testes e aceite das fases 2 e 3
 
 [Voltar ao README](../README.md) · [Preparar ambiente](configuracao.md)
 
@@ -21,14 +21,22 @@ Registro de 21 de dezembro de 2026. As capturas do README foram feitas na web. O
 
 ## Reproduzir os testes automatizados
 
-Execute `npm.cmd test` na raiz. São seis testes, dos quais cinco verificam o [domínio](../tests/ledger.test.mjs) e um aplica a migração em um [PostgreSQL em memória](../tests/database.test.mjs). O teste local simula a identidade do Supabase e não envia e-mails.
+Execute `npm.cmd test` na raiz. São oito testes, dos quais sete verificam o [domínio](../tests/ledger.test.mjs) e um aplica a migração em um [PostgreSQL em memória](../tests/database.test.mjs). O teste local simula a identidade do Supabase e não envia e-mails.
 
 1. Saldo de R$ 1.000,00 menos R$ 45,00 resulta em R$ 955,00.
 2. Uma transferência altera as contas individuais, mantendo os totais de receitas e despesas.
 3. Dashboard, categorias e saldos conferem com a amostra.
 4. O domínio valida datas de calendário e preserva centavos.
 5. A entrada rejeita valores inválidos, ambíguos ou com precisão excessiva.
-6. O banco recusa acessos indevidos, referências entre titulares e gravações com revisão antiga.
+6. Renomear uma categoria preserva saldo, lançamentos e limites.
+7. Editar e excluir transferências preserva o consolidado e os filtros separam a virada do mês.
+8. O banco recusa acessos indevidos, referências entre titulares e gravações com revisão antiga.
+
+## Categorias pessoais e falha de rede
+
+Na demonstração web, a despesa Consulta de R$ 37,20 na nova categoria Saúde apareceu no Dashboard e abriu o Extrato filtrado com o mesmo valor. O teste em PostgreSQL local simulou repetição de escrita, isolamento e renomeação em cascata.
+
+Ainda falta simular uma interrupção real durante o envio no modo pessoal. O formulário deve manter os dados em memória se não houver confirmação. Se a gravação já tiver sido efetivada, uma nova tentativa com a revisão antiga deve exigir recarga. Confira o extrato antes de criar outra operação.
 
 ## Roteiro pendente para aparelhos físicos
 

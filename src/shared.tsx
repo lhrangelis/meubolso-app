@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { monthName, current, dateText, type Entry } from './domain/ledger';
-import { s, color, Icon, categories } from './ui';
+import { s, color, Icon, categoryStyle } from './ui';
 import { useLedger } from './state/ledger';
 
 export function Page({
@@ -134,7 +134,7 @@ export function Choices({
         >
           {icons && (
             <Icon
-              name={categories[label as keyof typeof categories].name}
+              name={categoryStyle(label).name}
               size={17}
               tint={color.dark}
             />
@@ -292,7 +292,7 @@ export function List({
         const expense = e.kind === 'Despesa',
           transfer = e.kind === 'Transferência';
         const icon = expense
-          ? categories[e.category]
+          ? categoryStyle(e.category)
           : transfer
             ? { name: 'swap' as const, fg: '#3559A4', bg: '#E8EFFF' }
             : { name: 'in' as const, fg: color.dark, bg: color.mint };

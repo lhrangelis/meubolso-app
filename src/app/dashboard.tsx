@@ -21,6 +21,21 @@ const palette: Record<Category, string> = {
   Lazer: '#DB657D',
   Outros: '#69828B',
 };
+function chartColor(category: string) {
+  if (Object.hasOwn(palette, category)) return palette[category];
+  const shades = [
+    '#087BB4',
+    '#9E573A',
+    '#68762B',
+    '#B55D9E',
+    '#35645D',
+    '#514FA2',
+  ];
+  return shades[
+    Array.from(category).reduce((a, c) => a + c.charCodeAt(0), 0) %
+      shades.length
+  ];
+}
 const coral = '#D96760';
 function Dot({ tint }: { tint: string }) {
   return (
@@ -228,7 +243,7 @@ export default function Dashboard() {
                             r={52}
                             strokeWidth={19}
                             fill="none"
-                            stroke={palette[category]}
+                            stroke={chartColor(category)}
                             strokeDasharray={[
                               Math.max(
                                 0.1,
@@ -267,7 +282,7 @@ export default function Dashboard() {
                     style={[s.spread, s.line, { paddingTop: 12 }]}
                   >
                     <View style={[s.row, { gap: 7 }]}>
-                      <Dot tint={palette[g.category]} />
+                      <Dot tint={chartColor(g.category)} />
                       <Text style={s.label}>{g.category}</Text>
                     </View>
                     <View style={[s.row, { gap: 6 }]}>

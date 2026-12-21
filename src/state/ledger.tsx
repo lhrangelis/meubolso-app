@@ -9,14 +9,20 @@ import {
 } from 'react';
 import { Text, Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { sample, money, balance, type Data } from '../domain/ledger';
+import {
+  categoryNames,
+  sample,
+  money,
+  balance,
+  type Data,
+} from '../domain/ledger';
 import { loadData, persist, type Snapshot } from '../backend/storage';
 import { s, color } from '../ui';
 
 function useStore(privateMode: boolean, leave: () => void) {
   const [snapshot, update] = useState<Snapshot>(() => ({
     data: privateMode
-      ? { accounts: [], goals: [], entries: [], budgets: [] }
+      ? { custom: [], accounts: [], goals: [], entries: [], budgets: [] }
       : sample(),
     revision: 0,
   }));
@@ -56,11 +62,11 @@ function useStore(privateMode: boolean, leave: () => void) {
     }
   }, [privateMode]);
   async function set(action: SetStateAction<Data>) {
-    if (lock.current) return;
+    if (lock.current) return false;
     const next = typeof action === 'function' ? action(data) : action;
     if (!privateMode) {
       update({ data: next, revision: 0 });
-      return;
+      return true;
     }
     lock.current = true;
     setStatus('saving');
@@ -68,10 +74,12 @@ function useStore(privateMode: boolean, leave: () => void) {
       const revision = await persist(snapshot, next);
       update({ revision, data: next });
       setStatus('ready');
+      return true;
     } catch (e) {
       setStatus(
         e instanceof Error && e.message === 'conflict' ? 'conflict' : 'failed',
       );
+      return false;
     } finally {
       lock.current = false;
     }
@@ -82,6 +90,8 @@ function useStore(privateMode: boolean, leave: () => void) {
     data.accounts.find((a) => a.id === id)?.name ?? '';
   return {
     ...data,
+    categoryNames: [...categoryNames, ...data.custom],
+    retryForm: () => setStatus('ready'),
     set,
     hidden,
     hide,
@@ -107,7 +117,7 @@ export function LedgerProvider({
   const store = useStore(privateMode, leave);
   const { status } = store;
   const busy = status === 'loading' || status === 'saving';
-  if (status !== 'ready' && status !== 'saving')
+  if (status !== 'ready' && status !== 'saving' && status !== 'failed')
     return (
       <SafeAreaView style={s.page}>
         <View style={s.wrap}>
@@ -144,6 +154,37 @@ export function LedgerProvider({
   return (
     <Context.Provider value={store}>
       {children}
+      {status === 'failed' && (
+        <View
+          style={{
+            position: 'absolute',
+            inset: 0,
+            backgroundColor: '#17212B88',
+            justifyContent: 'center',
+            alignItems: 'center',
+            padding: 18,
+          }}
+        >
+          <View style={[s.card, { padding: 20, gap: 15, maxWidth: 440 }]}>
+            <Text style={s.title}>Gravação não confirmada</Text>
+            <Text style={s.muted}>
+              Seu formulário foi preservado. Verifique a conexão. Se o envio
+              anterior tiver sido salvo, a versão do servidor impedirá uma
+              segunda gravação.
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              style={s.action}
+              onPress={store.retryForm}
+            >
+              <Text style={{ color: 'white' }}>Voltar ao formulário</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" onPress={store.refresh}>
+              <Text style={s.body}>Descartar e recarregar</Text>
+            </Pressable>
+          </View>
+        </View>
+      )}
       {status === 'saving' && (
         <View
           style={{

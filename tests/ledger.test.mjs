@@ -8,6 +8,9 @@ import {
   byCategory,
   select,
   current,
+  withCategory,
+  normalize,
+  monthDate,
   parseDate,
 } from '../src/domain/ledger.ts';
 
@@ -67,4 +70,54 @@ test('rejeita ambiguidade, zero, negativos e mais de duas casas', () => {
   ]) {
     assert.equal(parseCents(value), null);
   }
+});
+test('categoria pessoal acompanha o orçamento e a despesa sem alterar o saldo', () => {
+  const data = sample();
+  const next = withCategory(data, undefined, 'Saúde');
+  next.entries = [
+    { kind: 'Despesa', category: 'Saúde', cents: 1234, account: '1' },
+    ...data.entries,
+  ];
+  next.budgets = [
+    { category: 'Saúde', month: current(), limit: 5000 },
+    ...data.budgets,
+  ];
+  const edited = withCategory(next, 'Saúde', 'Farmácia');
+  assert.equal(edited.budgets[0].category, 'Farmácia');
+  assert.equal(
+    byCategory(edited.entries).find((g) => g.category === 'Farmácia').value,
+    1234,
+  );
+  assert.equal(
+    balance(data.accounts[0], edited.entries),
+    balance(data.accounts[0], next.entries),
+  );
+  assert.equal(normalize(' FARMÁCIA '), 'farmacia');
+  assert.equal(next.entries[0].category, 'Saúde');
+});
+test('transferência editada e excluída, limites do mês e consolidado', () => {
+  const a = { id: 'a', opening: 100000 },
+    b = { id: 'b', opening: 20000 };
+  const m = current();
+  const last = monthDate(m).getTime() - 1;
+  const rows = [
+    { kind: 'Receita', account: 'a', at: last, cents: 50000 },
+    {
+      kind: 'Transferência',
+      account: 'a',
+      to: 'b',
+      at: last + 1,
+      cents: 30000,
+    },
+    { kind: 'Despesa', account: 'b', at: last + 1, cents: 12000 },
+  ];
+  assert.equal(select(rows, m - 1).length, 1);
+  assert.equal(totals(select(rows, m)).result, -12000);
+  assert.equal(balance(a, rows), 120000);
+  assert.equal(balance(b, rows), 38000);
+  rows[1].cents = 20000;
+  assert.equal(balance(a, rows) + balance(b, rows), 158000);
+  rows.splice(1, 1);
+  assert.equal(balance(a, rows), 150000);
+  assert.equal(balance(b, rows), 8000);
 });

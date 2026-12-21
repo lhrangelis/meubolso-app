@@ -14,7 +14,6 @@ import {
 import { s, Action, color } from '../ui';
 import { useLedger } from '../state/ledger';
 import {
-  categoryNames,
   current,
   decimal,
   parseCents,
@@ -25,7 +24,8 @@ import {
 } from '../domain/ledger';
 
 export default function Planning() {
-  const { entries, goals, budgets, amount, hidden, set } = useLedger();
+  const { entries, goals, budgets, amount, hidden, set, categoryNames } =
+    useLedger();
   const [month, change] = useState(current());
   const [mode, tab] = useState('Orçamentos');
   const [editing, edit] = useState(false);
@@ -52,20 +52,23 @@ export default function Planning() {
     if (budget) choose(c);
     else limit(goal ? decimal(goal.target) : '');
   }
-  function save() {
+  async function save() {
     const target = parseCents(value),
       sum = parseCents(saved, true);
     if (!target) return warn('Informe um valor maior que zero.');
     if (budget) {
-      set((d) => ({
-        ...d,
-        budgets: [
-          ...d.budgets.filter(
-            (b) => b.month !== month || b.category !== category,
-          ),
-          { month, category, limit: target },
-        ],
-      }));
+      if (
+        !(await set((d) => ({
+          ...d,
+          budgets: [
+            ...d.budgets.filter(
+              (b) => b.month !== month || b.category !== category,
+            ),
+            { month, category, limit: target },
+          ],
+        })))
+      )
+        return;
     } else {
       if (!name.trim() || sum === null)
         return warn('Preencha o nome e o valor acumulado, que pode ser zero.');
@@ -75,10 +78,13 @@ export default function Planning() {
         saved: sum,
         id: id || String(Date.now()),
       };
-      set((d) => ({
-        ...d,
-        goals: [...d.goals.filter((g) => g.id !== id), goal],
-      }));
+      if (
+        !(await set((d) => ({
+          ...d,
+          goals: [...d.goals.filter((g) => g.id !== id), goal],
+        })))
+      )
+        return;
     }
     edit(false);
   }

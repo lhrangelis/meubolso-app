@@ -22,7 +22,7 @@ export default function Accounts() {
     change(a ? decimal(a.opening) : '0,00');
     warn('');
   }
-  function save() {
+  async function save() {
     const opening = parseCents(value, true);
     if (opening === null)
       return warn('Informe um saldo inicial igual ou superior a zero.');
@@ -34,12 +34,15 @@ export default function Accounts() {
     )
       return warn('Escolha um nome único para a conta.');
     const item = { id: id || String(Date.now()), name: name.trim(), opening };
-    set((d) => ({
-      ...d,
-      accounts: id
-        ? d.accounts.map((a) => (a.id === id ? item : a))
-        : [...d.accounts, item],
-    }));
+    if (
+      !(await set((d) => ({
+        ...d,
+        accounts: id
+          ? d.accounts.map((a) => (a.id === id ? item : a))
+          : [...d.accounts, item],
+      })))
+    )
+      return;
     edit(null);
   }
   return (

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import { categoryNames, current, select, totals } from '../domain/ledger';
+import { normalize, current, select, totals } from '../domain/ledger';
 import { useLedger } from '../state/ledger';
 import {
   Page,
@@ -19,7 +19,7 @@ export default function Statement() {
     account?: string;
     category?: string;
   }>();
-  const { entries, amount } = useLedger();
+  const { entries, amount, categoryNames } = useLedger();
   const [month, change] = useState(Number(params.month) || current());
   const [account, pick] = useState(params.account || '');
   const [category, choose] = useState(params.category || '');
@@ -30,7 +30,7 @@ export default function Statement() {
     (e) =>
       (kind === 'Todos' || e.kind === kind) &&
       (!category || e.category === category) &&
-      e.title.toLowerCase().includes(text.toLowerCase().trim()),
+      normalize(e.title).includes(normalize(text)),
   );
   const { income, spent } = totals(rows);
   return (

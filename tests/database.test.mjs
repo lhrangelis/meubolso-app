@@ -16,6 +16,15 @@ test('PostgreSQL: isolamento por titular, referências, atomicidade e conflitos'
         await readFile('supabase/migrations/202612210001_financas.sql', 'utf8')
       ).trim(),
     );
+    const migrate = async () =>
+      db.exec(
+        (
+          await readFile(
+            'supabase/migrations/20261221165108_categorias_pessoais.sql',
+            'utf8',
+          )
+        ).trim(),
+      );
     const read = async () =>
       (await db.query('select public.financas_read() as data')).rows[0].data;
     const write = (revision, resource, row, remove = false) =>
@@ -55,6 +64,42 @@ test('PostgreSQL: isolamento por titular, referências, atomicidade e conflitos'
       ceiling: 5000,
     });
     await assert.rejects(write(4, 'entries', transfer), /revision_conflict/);
+    await db.exec('reset role');
+    await migrate();
+    await db.exec('set role authenticated');
+    const snapshot = async () =>
+      (await db.query('select public.financas_snapshot() as data')).rows[0]
+        .data;
+    const category = (rev, from, to) =>
+      db.query('select public.financas_category($1,$2,$3)', [rev, from, to]);
+    assert.equal((await snapshot()).entries.length, 1);
+    await category(5, null, 'Saúde');
+    await assert.rejects(category(6, null, 'saúde'), { code: '23505' });
+    await assert.rejects(
+      category(6, 'Outros', 'Outro nome'),
+      /invalid_category/,
+    );
+    await write(6, 'entries', {
+      ...transfer,
+      id: 'ex',
+      kind: 'Despesa',
+      category: 'Saúde',
+      destination: null,
+    });
+    await write(7, 'budgets', {
+      month: 24300,
+      category: 'Saúde',
+      ceiling: 10000,
+    });
+    await category(8, 'Saúde', 'Farmácia');
+    const after = await snapshot();
+    assert.deepEqual(after.custom, ['Farmácia']);
+    assert.equal(after.entries.find((e) => e.id === 'ex').category, 'Farmácia');
+    assert.equal(
+      after.budgets.find((b) => b.ceiling === 10000).category,
+      'Farmácia',
+    );
+    await assert.rejects(write(6, 'entries', transfer), /revision_conflict/);
     await db.exec(`set request.jwt.claim.sub='${b}'`);
     assert.deepEqual(await read(), {
       revision: 0,
@@ -68,12 +113,23 @@ test('PostgreSQL: isolamento por titular, referências, atomicidade e conflitos'
       { code: '42501' },
     );
     await write(0, 'accounts', { id: '1', name: 'Conta B', opening: 0 });
+    assert.deepEqual((await snapshot()).custom, []);
+    await assert.rejects(
+      write(1, 'entries', {
+        ...transfer,
+        category: 'Farmácia',
+        destination: null,
+        kind: 'Despesa',
+      }),
+      { code: '23503' },
+    );
     await assert.rejects(write(1, 'entries', transfer), { code: '23503' });
     assert.equal((await read()).revision, 1);
     await db.exec('delete from financas.entries');
     await db.exec(`set request.jwt.claim.sub='${a}'`);
-    assert.equal((await read()).entries.length, 1);
-    await write(5, 'entries', { id: 'abc' }, true);
+    assert.equal((await read()).entries.length, 2);
+    await write(9, 'entries', { id: 'ex' }, true);
+    await write(10, 'entries', { id: 'abc' }, true);
     assert.equal((await read()).entries.length, 0);
   } finally {
     await db.close();

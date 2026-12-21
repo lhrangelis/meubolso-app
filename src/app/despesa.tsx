@@ -1,9 +1,9 @@
+import { CategoryEditor } from '../category-editor';
 import { useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useLedger } from '../state/ledger';
 import {
-  categoryNames,
   dateText,
   decimal,
   parseCents,
@@ -23,7 +23,7 @@ import {
 } from '../shared';
 export default function Transaction() {
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { accounts, set, entries } = useLedger(),
+  const { accounts, set, entries, categoryNames } = useLedger(),
     old = entries.find((e) => e.id === id);
   const [kind, type] = useState<Kind>(old?.kind ?? 'Despesa');
   const [category, choose] = useState<Category>(old?.category ?? 'Outros');
@@ -38,7 +38,7 @@ export default function Transaction() {
     [confirm, ask] = useState(false);
   const saving = useRef(false),
     transfer = kind === 'Transferência';
-  function save() {
+  async function save() {
     const cents = parseCents(value),
       at = parseDate(date);
     if (!cents) return warn('Digite um valor positivo, como 45,00.');
@@ -52,19 +52,20 @@ export default function Transaction() {
       id: old?.id ?? String(Date.now()),
       kind,
       at,
-      category,
+      category: kind === 'Despesa' ? category : 'Outros',
       cents,
       account,
       to: transfer ? to : undefined,
       title: title.trim() || kind,
     };
-    set((d) => ({
+    const saved = await set((d) => ({
       ...d,
       entries: [item, ...d.entries.filter((e) => e.id !== id)].sort(
         (a, b) => b.at - a.at,
       ),
     }));
-    closePage();
+    if (saved) closePage();
+    else saving.current = false;
   }
   return (
     <Page title={old ? 'Editar lançamento' : 'Adicionar'} back>
@@ -107,7 +108,10 @@ export default function Transaction() {
       )}
       {kind === 'Despesa' && (
         <View style={{ gap: 9 }}>
-          <Text style={s.label}>Categoria</Text>
+          <View style={s.spread}>
+            <Text style={s.label}>Categoria</Text>
+            <CategoryEditor selected={choose} />
+          </View>
           <Choices
             icons
             items={categoryNames}
@@ -131,12 +135,12 @@ export default function Transaction() {
             <LinkText
               danger
               label="Confirmar exclusão"
-              press={() => {
-                set((d) => ({
+              press={async () => {
+                const deleted = await set((d) => ({
                   ...d,
                   entries: d.entries.filter((e) => e.id !== id),
                 }));
-                closePage();
+                if (deleted) closePage();
               }}
             />
           </View>

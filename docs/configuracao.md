@@ -14,8 +14,8 @@ Use Node.js 24 com npm e execute `npm.cmd ci` na raiz do repositório. O arquivo
 
 ## Habilitar o modo pessoal em uma nova instalação
 
-1. Crie um projeto Supabase de desenvolvimento. Para o projeto original, a migração já foi aplicada.
-2. Em um banco vazio, execute uma vez a [migração inicial](../supabase/migrations/202612210001_financas.sql) no SQL Editor. Ela depende de Supabase Auth. Mantenha o esquema `financas` fora dos esquemas expostos pela Data API.
+1. Crie um projeto Supabase de desenvolvimento. Para o projeto original, as duas migrações já foram aplicadas.
+2. Em um banco vazio, execute uma vez a [migração inicial](../supabase/migrations/202612210001_financas.sql) e depois a [migração de categorias](../supabase/migrations/20261221165108_categorias_pessoais.sql) no SQL Editor. Ela depende de Supabase Auth. Mantenha o esquema `financas` fora dos esquemas expostos pela Data API.
 3. Habilite e-mail e senha, com confirmação de e-mail. Configure a Site URL de desenvolvimento como `http://localhost:3000`.
 4. Copie o exemplo e preencha os dois valores no arquivo local com a URL HTTPS e a chave publicável do seu projeto.
 

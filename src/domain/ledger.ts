@@ -6,7 +6,36 @@ export const categoryNames = [
   'Lazer',
   'Outros',
 ] as const;
-export type Category = (typeof categoryNames)[number];
+export type Category = string;
+export function normalize(text: string) {
+  return text
+    .trim()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+export function withCategory(
+  d: Data,
+  previous: string | undefined,
+  name: string,
+): Data {
+  return {
+    ...d,
+    custom: previous
+      ? d.custom.map((c) => (c === previous ? name : c))
+      : [...d.custom, name],
+    entries: previous
+      ? d.entries.map((e) =>
+          e.category === previous ? { ...e, category: name } : e,
+        )
+      : d.entries,
+    budgets: previous
+      ? d.budgets.map((b) =>
+          b.category === previous ? { ...b, category: name } : b,
+        )
+      : d.budgets,
+  };
+}
 export type Kind = 'Despesa' | 'Receita' | 'Transferência';
 export type Entry = {
   id: string;
@@ -22,6 +51,7 @@ export type Account = { name: string; id: string; opening: number };
 export type Goal = { name: string; id: string; target: number; saved: number };
 export type Budget = { category: Category; limit: number; month: number };
 export type Data = {
+  custom: string[];
   accounts: Account[];
   entries: Entry[];
   budgets: Budget[];
@@ -101,7 +131,12 @@ export function balance(a: Account, entries: Entry[]) {
   );
 }
 export function byCategory(entries: Entry[]) {
-  return categoryNames
+  return Array.from(
+    new Set<string>([
+      ...categoryNames,
+      ...entries.filter((e) => e.kind === 'Despesa').map((e) => e.category),
+    ]),
+  )
     .map((category) => ({
       category,
       value: totals(entries.filter((e) => e.category === category)).spent,
@@ -111,6 +146,7 @@ export function byCategory(entries: Entry[]) {
 export function sample(empty = false): Data {
   if (empty)
     return {
+      custom: [],
       accounts: [{ id: '1', name: 'Conta pessoal', opening: 100000 }],
       entries: [],
       goals: [],
@@ -169,6 +205,7 @@ export function sample(empty = false): Data {
     add(n, 20, 'Almoço', 4500, 'Alimentação');
   }
   return {
+    custom: [],
     accounts: [
       { id: '1', name: 'Conta pessoal', opening: 100000 },
       { id: '2', name: 'Poupança', opening: 50000 },

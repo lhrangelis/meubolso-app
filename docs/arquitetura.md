@@ -37,6 +37,7 @@ O identificador `owner` referencia o titular. O banco determina seu valor por me
 | Tabela | Chave | Conteúdo |
 | --- | --- | --- |
 | profiles | owner | Usuário do Supabase Auth e revisão atual. |
+| categories | owner, name | Seis categorias iniciais e categorias pessoais por usuário. |
 | accounts | owner, id | Nome único por titular e saldo inicial em centavos. |
 | entries | owner, id | Descrição, valor, tipo, categoria, conta de origem, destino e data financeira. |
 | budgets | owner, month, category | Limite mensal por categoria. |
@@ -46,7 +47,8 @@ As referências de origem e destino usam a chave composta da conta. Uma transfer
 
 ## Leitura e gravação
 
-- `financas_read()` reúne a revisão e os registros visíveis ao usuário autenticado. O primeiro acesso sem contas gera uma conta manual de saldo zero.
+- `financas_snapshot()` inclui a lista de categorias pessoais e usa `financas_read()`, que reúne a revisão e os registros visíveis ao usuário autenticado. O primeiro acesso sem contas gera uma conta manual de saldo zero.
+- `financas_category()` cria ou renomeia categorias pessoais. A atualização em cascata altera os lançamentos e orçamentos correspondentes na mesma transação. A função não permite renomear as seis categorias padrão.
 - `financas_write(expected, resource, payload, removing)` grava uma alteração por chamada. O servidor incrementa a revisão na mesma transação. Se a gravação falhar, a revisão também é revertida.
 - As funções usam `security invoker`. O papel anônimo não recebe permissão de execução.
 - Se dois aparelhos carregarem a revisão 3 e o primeiro gravar a revisão 4, o segundo deve recarregar antes de salvar. O app não mescla alterações concorrentes. Se a rede cair durante uma gravação, confira o estado do servidor para evitar repetir uma operação já efetivada.

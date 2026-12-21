@@ -91,6 +91,11 @@ export const categories: Record<
   Lazer: { name: 'star', bg: '#FFF1DC', fg: '#95611A' },
   Outros: { name: 'other', bg: '#EDF0F4', fg: color.soft },
 };
+export function categoryStyle(name: string) {
+  return Object.hasOwn(categories, name)
+    ? categories[name]
+    : { name: 'other' as const, bg: color.mint, fg: color.dark };
+}
 export function Action({
   label,
   press,

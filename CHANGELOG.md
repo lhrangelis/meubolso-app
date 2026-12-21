@@ -2,6 +2,14 @@
 
 [Voltar ao README](README.md)
 
+## 21 de dezembro de 2026 · Fase 3 em validação
+
+- Criação e renomeação de categorias pessoais ao adicionar ou editar despesas. Integração com filtros, gráficos e orçamentos.
+- Pesquisa por descrição sem distinção de acentos ou caixa.
+- Confirmação da gravação antes de fechar o formulário e opção de retornar aos dados preenchidos em caso de falha de comunicação.
+- Testes de isolamento, reenvio, edição de transferências e virada de mês.
+- Pendente no ambiente de desenvolvimento a revisão do alerta do Supabase Auth sobre proteção contra senhas vazadas desativada.
+
 ## 21 de dezembro de 2026 · Fase 2 em validação
 
 - Integração com Supabase Auth por e-mail e senha. Cadastro, confirmação, recuperação, entrada e saída.
