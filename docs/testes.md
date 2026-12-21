@@ -1,4 +1,4 @@
-# Testes e aceite das fases 2 a 4
+# Testes e aceite das fases 2 a 4.1
 
 [Voltar ao README](../README.md) · [Preparar ambiente](configuracao.md)
 
@@ -21,7 +21,7 @@ Registro de 21 de dezembro de 2026. As capturas do README foram feitas na web. O
 
 ## Reproduzir os testes automatizados
 
-Execute `npm.cmd test` na raiz. São oito testes, dos quais sete verificam o [domínio](../tests/ledger.test.mjs) e um aplica a migração em um [PostgreSQL em memória](../tests/database.test.mjs). O teste local simula a identidade do Supabase e não envia e-mails.
+Execute `npm.cmd test` na raiz. São 15 testes, dos quais 14 verificam o [domínio](../tests/ledger.test.mjs) e um aplica as três migrações em um [PostgreSQL em memória](../tests/database.test.mjs). O teste local simula a identidade do Supabase e não envia e-mails.
 
 1. Saldo de R$ 1.000,00 menos R$ 45,00 resulta em R$ 955,00.
 2. Uma transferência altera as contas individuais, mantendo os totais de receitas e despesas.
@@ -62,3 +62,15 @@ Em **Início**, selecione **Reiniciar demonstração** e depois **Começar só c
 - [ ] Em Saldos, tocar nos meses, alternar contas e conferir o saldo mais recente com Contas. Conferir a projeção com as premissas do histórico de entregas.
 - [ ] Em Planejamento, ultrapassar o limite de uma categoria e registrar uma despesa em outra sem orçamento. Conferir o alerta e os dois totais.
 - [ ] Ocultar os valores pelo Início e conferir que os novos gráficos, totais e alertas ficam ocultos.
+
+## Fase 4.1 · Regressão
+
+Na demonstração web, o saldo de R$ 15.231,20 passou a R$ 13.996,64 após cadastrar uma conta com saldo inicial de −R$ 1.234,56. A entrada 10122026 apareceu como 10/12/2026. Também foram verificados o avanço até janeiro de 2027, o arquivamento e a reativação da meta de reserva, a identificação de conta no Início e o bloqueio de edição de limites com os valores ocultos. TypeScript, ESLint, 15 testes e exportação para as três plataformas passaram.
+
+A suíte cobre valores brasileiros, saldo negativo, o limite em 99,99%, 100% e 100,01%, gastos sem orçamento, datas de referência e transferências no primeiro dia. O teste de banco atualiza uma base já populada, rejeita datas inconsistentes e valida remoção de limite, arquivamento e proteção da última conta.
+
+- [ ] Android e iOS — ocultar valores e conferir os formulários. Colocar uma edição em segundo plano, cancelar a biometria e desbloquear. Conferir que o rascunho reaparece só para o mesmo titular.
+- [ ] Testar saída sem rede e abrir de novo. Validar falha de revogação e ausência de acesso aos dados.
+- [ ] Tentar editar simultaneamente em dois aparelhos. Conferir o rascunho antes de descartar e recarregar.
+- [ ] Em uma instalação de teste, cadastrar conta com referência, sair e entrar. Confirmar data, sinal, saldo e histórico.
+- [ ] Revalidar recuperação por e-mail. A prévia ainda usa o retorno web no computador.

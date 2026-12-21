@@ -13,14 +13,17 @@ test('PostgreSQL: isolamento por titular, referências, atomicidade e conflitos'
  create function auth.uid() returns uuid language sql stable as $$select current_setting('request.jwt.claim.sub',true)::uuid$$;`);
     await db.exec(
       (
-        await readFile('supabase/migrations/202612210001_financas.sql', 'utf8')
+        await readFile(
+          'supabase/migrations/20261221144210_financas_initial.sql',
+          'utf8',
+        )
       ).trim(),
     );
     const migrate = async () =>
       db.exec(
         (
           await readFile(
-            'supabase/migrations/20261221165108_categorias_pessoais.sql',
+            'supabase/migrations/20261221165404_categorias_pessoais.sql',
             'utf8',
           )
         ).trim(),
@@ -131,6 +134,56 @@ test('PostgreSQL: isolamento por titular, referências, atomicidade e conflitos'
     await write(9, 'entries', { id: 'ex' }, true);
     await write(10, 'entries', { id: 'abc' }, true);
     assert.equal((await read()).entries.length, 0);
+    await db.exec('reset role');
+    await db.exec(
+      (
+        await readFile(
+          'supabase/migrations/20261221200814_referencia_e_planejamento.sql',
+          'utf8',
+        )
+      ).trim(),
+    );
+    await db.exec('set role authenticated');
+    const dated = {
+      id: '2',
+      name: 'Reserva',
+      opening: -50,
+      opened: '2026-01-02',
+    };
+    await write(11, 'accounts', dated);
+    await assert.rejects(write(12, 'entries', transfer), /before_opening/);
+    await write(12, 'entries', { ...transfer, booked: dated.opened });
+    await assert.rejects(
+      write(13, 'accounts', { ...dated, opened: '2026-01-03' }),
+      /before_opening/,
+    );
+    await assert.rejects(
+      write(13, 'accounts', { id: '2' }, true),
+      /missing_record/,
+    );
+    await write(13, 'budgets', { month: 24300, category: 'Farmácia' }, true);
+    await write(14, 'goals', {
+      id: '1',
+      name: 'Viagem',
+      target: 1000,
+      saved: 0,
+      archived: true,
+    });
+    await write(15, 'accounts', { id: '3', name: 'Vazia', opening: 0 });
+    await write(16, 'accounts', { id: '3' }, true);
+    const result = await snapshot();
+    assert.equal(result.accounts.length, 2);
+    assert.equal(result.accounts[1].opened, dated.opened);
+    assert.equal(result.accounts[1].opening, -50);
+    assert.equal(result.goals[0].archived, true);
+    assert.equal(result.budgets.length, 1);
+    assert.equal(result.revision, 17);
+    await db.exec(`set request.jwt.claim.sub='${b}'`);
+    await assert.rejects(
+      write(1, 'accounts', { id: '1' }, true),
+      /last_account/,
+    );
+    assert.equal((await snapshot()).accounts.length, 1);
   } finally {
     await db.close();
   }

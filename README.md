@@ -2,7 +2,7 @@
 
 Aplicativo de finanças pessoais para acompanhar saldos, registrar despesas e entender para onde vai o dinheiro. O projeto reúne uma interface em React Native e uma camada de persistência em PostgreSQL com Supabase Auth.
 
-**Fase 4 · Dashboard e planejamento em desenvolvimento · testes em aparelhos físicos pendentes**
+**Fase 4.1 · Estabilização do núcleo financeiro · testes em aparelhos físicos pendentes**
 
 <p align="center">
   <img src="docs/telas/Inicio.png" width="30%" alt="Início com saldo consolidado e orçamento de alimentação" />
@@ -10,7 +10,11 @@ Aplicativo de finanças pessoais para acompanhar saldos, registrar despesas e en
   <img src="docs/telas/Categorias.png" width="30%" alt="Distribuição de gastos por categoria e participação percentual" />
 </p>
 
-As imagens mostram a versão web em largura de celular com dados fictícios. A interface ainda usa o título **Finanças**.
+As imagens mostram a versão web em largura de celular com dados fictícios. As capturas são anteriores à adoção do nome MeuBolso na interface.
+
+## Referência dos saldos
+
+Em Contas, informe a data e o saldo **no início daquele dia**, antes de qualquer lançamento. O saldo pode ser negativo. Ao atualizar uma conta antiga, escolha uma data igual ou anterior ao primeiro movimento. Instalações existentes precisam da [terceira migração](supabase/migrations/20261221200814_referencia_e_planejamento.sql) antes de usar a Fase 4.1. Consulte a [configuração](docs/configuracao.md) para evitar reaplicar scripts anteriores.
 
 ## Experimentar sem cadastro
 

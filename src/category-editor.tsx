@@ -14,10 +14,12 @@ import { Input, LinkText, ErrorText } from './shared';
 
 export function CategoryEditor({
   selected,
+  current,
 }: {
+  current: string;
   selected: (v: string) => void;
 }) {
-  const { custom, categoryNames, set, status } = useLedger();
+  const { custom, categoryNames, set, status, locked } = useLedger();
   const [opened, open] = useState(false);
   const [previous, rename] = useState<string>();
   const [value, change] = useState('');
@@ -47,7 +49,7 @@ export function CategoryEditor({
     const ok = await set((d) => withCategory(d, previous, name));
     wait(false);
     if (ok) {
-      selected(name);
+      if (!previous || current === previous) selected(name);
       open(false);
     }
   }
@@ -57,7 +59,9 @@ export function CategoryEditor({
       <Modal
         transparent
         animationType="fade"
-        visible={opened && status !== 'failed' && status !== 'conflict'}
+        visible={
+          !locked && opened && status !== 'failed' && status !== 'conflict'
+        }
         onRequestClose={() => {
           if (!busy) open(false);
         }}

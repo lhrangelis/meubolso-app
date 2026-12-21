@@ -36,7 +36,7 @@ export const unlock = async () =>
   mobile &&
   (
     await Local.authenticateAsync({
-      promptMessage: 'Abrir Finanças',
+      promptMessage: 'Abrir MeuBolso',
       cancelLabel: 'Cancelar',
       fallbackLabel: 'Usar código do aparelho',
       biometricsSecurityLevel: 'strong',

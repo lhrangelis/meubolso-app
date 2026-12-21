@@ -253,10 +253,11 @@ export function Access({ children }: { children: ReactNode }) {
       show('Não foi possível limpar o armazenamento protegido.');
     }
     try {
-      await client?.auth.signOut({ scope: 'local' });
+      const response = await client?.auth.signOut({ scope: 'local' });
+      if (response?.error) throw response.error;
     } catch {
       show(
-        'Sessão encerrada no app. Verifique a conexão antes de entrar de novo.',
+        'Acesso local fechado. Não foi possível confirmar a saída no servidor. Confira a conexão.',
       );
     } finally {
       setMode('login');
@@ -368,37 +369,45 @@ export function Access({ children }: { children: ReactNode }) {
         <ErrorText text={error} />
       </View>
     );
-  if (mode === 'locked')
-    return (
-      <Page>
-        <Brand badge="Bloqueado" />
-        <Text style={s.title}>Sessão protegida</Text>
-        <Button
-          label="Desbloquear"
-          press={async () => {
-            try {
-              if (await unlock()) setMode('private');
-            } catch {
-              show('Entre de novo por e-mail.');
-            }
-          }}
-        />
-        <LinkText label="Sair da conta" press={() => void exit()} />
-        <ErrorText text={error} />
-      </Page>
-    );
+  const locked = mode === 'locked';
   return (
-    <View style={{ flex: 1 }} onTouchStart={() => renewTouch.current()}>
-      <LedgerProvider
-        key={user ?? 'demo'}
-        privateMode={mode === 'private'}
-        leave={() => {
-          if (mode === 'demo') setMode('login');
-          else void exit();
-        }}
+    <>
+      {locked && (
+        <Page>
+          <Brand badge="Bloqueado" />
+          <Text style={s.title}>Sessão protegida</Text>
+          <Button
+            label="Desbloquear"
+            press={async () => {
+              try {
+                if (await unlock()) setMode('private');
+              } catch {
+                show('Entre de novo por e-mail.');
+              }
+            }}
+          />
+          <LinkText label="Sair da conta" press={() => void exit()} />
+          <ErrorText text={error} />
+        </Page>
+      )}
+      <View
+        style={{ flex: 1, display: locked ? 'none' : 'flex' }}
+        accessibilityElementsHidden={locked}
+        importantForAccessibility={locked ? 'no-hide-descendants' : 'auto'}
+        onTouchStart={() => renewTouch.current()}
       >
-        {children}
-      </LedgerProvider>
-    </View>
+        <LedgerProvider
+          key={user ?? 'demo'}
+          locked={locked}
+          privateMode={mode === 'private' || locked}
+          leave={() => {
+            if (mode === 'demo') setMode('login');
+            else void exit();
+          }}
+        >
+          {children}
+        </LedgerProvider>
+      </View>
+    </>
   );
 }

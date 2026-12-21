@@ -2,6 +2,14 @@
 
 [Voltar ao README](README.md)
 
+## 21 de dezembro de 2026 · Fase 4.1 em desenvolvimento
+
+- Marca MeuBolso, máscara de data, valores brasileiros e conta identificada no extrato consolidado.
+- Histórico com data de referência, saldo inicial negativo, remoção de contas vazias e aviso para projeções com poucos dados.
+- Planejamento futuro, percentuais unificados, remoção de limite, metas arquiváveis e gastos sem cobertura.
+- Ajustes de privacidade, tratamento de saída e preservação de formulários no bloqueio local e em conflitos.
+- Histórico das migrações alinhado ao Supabase e suíte ampliada para 15 testes.
+
 ## 21 de dezembro de 2026 · Fase 4 em desenvolvimento
 
 - O Dashboard compara receitas, despesas e resultado com o mês anterior. No mês atual, a comparação termina no mesmo dia ou no último dia disponível do mês anterior.

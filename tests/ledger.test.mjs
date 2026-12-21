@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  budgetPercent,
+  parseOpening,
+  calendarDay,
+  formatDateInput,
+  beforeOpening,
   periodInsights,
   budgetSummary,
   balance,
@@ -66,7 +71,7 @@ test('rejeita ambiguidade, zero, negativos e mais de duas casas', () => {
     '0,00',
     '-12',
     '2.999',
-    '1.000,00',
+    '1.00,00',
     '1e4',
     '999999999',
   ]) {
@@ -204,4 +209,43 @@ test('alerta por categoria mesmo abaixo do limite total e isola gastos sem orça
     ),
     { covered: 150, outside: 200, exceeded: 1, limit: 600 },
   );
+});
+test('aceita valores brasileiros e limita negativos ao saldo inicial', () => {
+  assert.equal(parseCents('1.000,00'), 100000);
+  assert.equal(parseOpening('-1.234,56'), -123456);
+  assert.equal(parseOpening('--5'), null);
+  assert.equal(parseCents('-1.000,00'), null);
+  assert.equal(formatDateInput('29122026'), '29/12/2026');
+});
+test('percentuais distinguem limite exato, excesso e ausência de orçamento', () => {
+  assert.deepEqual(
+    [9999, 10000, 10001].map((n) => budgetPercent(n, 10000)),
+    ['99%', '100%', '>100%'],
+  );
+  assert.equal(
+    budgetSummary([], [{ category: 'A', value: 5000 }]).outside,
+    5000,
+  );
+  assert.equal(budgetPercent(5000, 0), '—');
+});
+test('data de referência limita o histórico e considera a transferência uma vez', () => {
+  const day = monthDate(january, 10).getTime();
+  const dated = [accounts[0], { ...accounts[1], opened: calendarDay(day) }];
+  assert.equal(beforeOpening(dated, day - 1, 'a', 'b').id, 'b');
+  assert.equal(beforeOpening(dated, day, 'a', 'b'), undefined);
+  const rows = [entry(january, 10, 50, 'b')];
+  const all = periodInsights(dated, rows, january, '', monthDate(january, 15));
+  assert.equal(all.history[4].balance, 1000);
+  assert.equal(all.history[5].balance, 1200);
+  const dest = periodInsights(
+    dated,
+    rows,
+    january,
+    'b',
+    monthDate(january, 15),
+  );
+  assert.equal(dest.history[4].available, false);
+  assert.equal(dest.history[5].balance, 250);
+  assert.equal(dest.estimated, false);
+  assert.equal(all.estimated, true);
 });

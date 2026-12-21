@@ -4,7 +4,14 @@ import { router } from 'expo-router';
 import Svg, { Path } from 'react-native-svg';
 import { s, Brand, color, Icon, Action } from '../ui';
 import { Page, Card, List, LinkText, Bar, goStatement } from '../shared';
-import { current, monthName, select, totals, sample } from '../domain/ledger';
+import {
+  budgetPercent,
+  current,
+  monthName,
+  select,
+  totals,
+  sample,
+} from '../domain/ledger';
 import { useLedger } from '../state/ledger';
 function Ribbon() {
   return (
@@ -59,7 +66,7 @@ export default function Home() {
       <View style={[s.card, { padding: 18, gap: 12 }]}>
         <Ribbon />
         <View style={s.row}>
-          <Text style={s.muted}>Saldo disponível</Text>
+          <Text style={s.muted}>Saldo das contas</Text>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={hidden ? 'Mostrar valores' : 'Ocultar valores'}
@@ -111,7 +118,7 @@ export default function Home() {
               <Text style={s.label}>
                 {hidden
                   ? '••••'
-                  : Math.round((top.used / top.limit) * 100) + '% do limite'}
+                  : budgetPercent(top.used, top.limit) + ' do limite'}
               </Text>
             </View>
             {!hidden && (

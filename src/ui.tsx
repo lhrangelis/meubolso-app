@@ -74,7 +74,7 @@ export function Brand({ badge = 'Demonstração' }: { badge?: string }) {
           />
           <Path fill="#56C6A3" d="M2 32L17 27V34H2Z" />
         </Svg>
-        <Text style={[s.title, { fontSize: 24 }]}>Finanças</Text>
+        <Text style={[s.title, { fontSize: 24 }]}>MeuBolso</Text>
       </View>
       <Text style={s.badge}>{badge}</Text>
     </View>

@@ -34,7 +34,7 @@ export default function Statement() {
   );
   const { income, spent } = totals(rows);
   return (
-    <Page title="Extrato">
+    <Page title="Extrato" from={account}>
       <Period month={month} change={change} />
       <Input
         label="Buscar por descrição"

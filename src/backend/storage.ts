@@ -1,4 +1,5 @@
 import { client } from './client';
+import { calendarDay } from '../domain/ledger';
 import type { Account, Budget, Data, Entry, Goal } from '../domain/ledger';
 
 type Remote = {
@@ -93,24 +94,26 @@ export async function persist({ revision, data }: Snapshot, next: Data) {
   const before = new Set<object>(data[resource]);
   const added = next[resource].filter((x) => !before.has(x));
   if (
-    resource === 'entries' &&
     added.length === 0 &&
-    data.entries.length === next.entries.length + 1
+    data[resource].length === next[resource].length + 1
   ) {
-    const ids = new Set(next.entries.map((x) => x.id));
-    const deleted = data.entries.find((x) => !ids.has(x.id));
-    if (deleted) return write(revision, resource, { id: deleted.id }, true);
+    const remaining = new Set<object>(next[resource]);
+    const row = data[resource].find((r) => !remaining.has(r));
+    if (row)
+      return write(
+        revision,
+        resource,
+        'limit' in row
+          ? { month: row.month, category: row.category }
+          : { id: row.id },
+        true,
+      );
   }
   if (added.length !== 1) throw Error('invalid_change');
   const row = added[0];
   if ('at' in row) {
     const { at, to, ...entry } = row;
-    const d = new Date(at);
-    const booked = [
-      d.getFullYear(),
-      String(d.getMonth() + 1).padStart(2, '0'),
-      String(d.getDate()).padStart(2, '0'),
-    ].join('-');
+    const booked = calendarDay(at);
     return write(revision, resource, {
       ...entry,
       booked,

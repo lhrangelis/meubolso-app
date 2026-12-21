@@ -47,8 +47,19 @@ export type Entry = {
   account: string;
   to?: string;
 };
-export type Account = { name: string; id: string; opening: number };
-export type Goal = { name: string; id: string; target: number; saved: number };
+export type Account = {
+  name: string;
+  id: string;
+  opening: number;
+  opened?: string | null;
+};
+export type Goal = {
+  name: string;
+  id: string;
+  target: number;
+  saved: number;
+  archived?: boolean;
+};
 export type Budget = { category: Category; limit: number; month: number };
 export type Data = {
   custom: string[];
@@ -58,12 +69,51 @@ export type Data = {
   goals: Goal[];
 };
 export function parseCents(input: string, allowZero = false): number | null {
-  const match = /^(\d{1,8})(?:[,.](\d{1,2}))?$/.exec(input.trim());
+  const raw = input.trim();
+  const clean = /^\d{1,3}(?:\.\d{3})+,\d{1,2}$/.test(raw)
+    ? raw.replaceAll('.', '')
+    : raw;
+  const match = /^(\d{1,8})(?:[,.](\d{1,2}))?$/.exec(clean);
   if (!match) return null;
   const cents =
     Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0'));
   return cents > 0 || allowZero ? cents : null;
 }
+export function parseOpening(value: string) {
+  const raw = value.trim();
+  const cents = parseCents(raw.replace(/^-/, ''), true);
+  return cents === null ? null : raw.startsWith('-') ? -cents : cents;
+}
+export function budgetPercent(used: number, limit: number) {
+  if (!limit) return '—';
+  if (used > limit && used * 100 < 101 * limit) return '>100%';
+  return Math.floor((used * 100) / limit) + '%';
+}
+export function calendarDay(at: number) {
+  const d = new Date(at);
+  return [
+    d.getFullYear(),
+    String(d.getMonth() + 1).padStart(2, '0'),
+    String(d.getDate()).padStart(2, '0'),
+  ].join('-');
+}
+export function beforeOpening(
+  accounts: Account[],
+  at: number,
+  from: string,
+  to?: string,
+) {
+  const day = calendarDay(at);
+  return accounts.find(
+    (a) => (a.id === from || a.id === to) && a.opened && a.opened > day,
+  );
+}
+export const formatDateInput = (text: string) =>
+  text
+    .replace(/\D/g, '')
+    .slice(0, 8)
+    .replace(/^(\d{2})(\d)/, '$1/$2')
+    .replace(/^(\d{2}\/\d{2})(\d)/, '$1/$2');
 const brl = new Intl.NumberFormat('pt-BR', {
   style: 'currency',
   currency: 'BRL',
@@ -252,12 +302,20 @@ export function periodInsights(
     ),
   );
   const now = totals(select(scoped, month));
-  // Cada saldo inicial é a base anterior ao histórico da conta.
   const changes = Array<number>(6).fill(0);
-  changes[0] = accounts.reduce(
-    (sum, a) => sum + (!account || a.id === account ? a.opening : 0),
-    0,
-  );
+  const included = accounts.filter((a) => !account || a.id === account);
+  const estimated = included.some((a) => !a.opened && a.opening !== 0);
+  let first = 6;
+  for (const a of included) {
+    const start = a.opened
+      ? monthOf(new Date(a.opened + 'T00:00:00').getTime())
+      : month - 5;
+    const bucket = Math.max(0, start - month + 5);
+    if (bucket < 6) {
+      changes[bucket] += a.opening;
+      first = Math.min(first, bucket);
+    }
+  }
   for (const e of scoped) {
     const bucket = Math.max(0, monthOf(e.at) - month + 5);
     if (e.kind === 'Transferência' && !account) continue;
@@ -268,12 +326,28 @@ export function periodInsights(
   const history = changes.map((delta, i) => ({
     month: month - 5 + i,
     balance: (closing += delta),
+    available: i >= first,
   }));
+  const expenseDays = new Set(
+    select(scoped, month)
+      .filter((e) => e.kind === 'Despesa')
+      .map((e) => calendarDay(e.at)),
+  ).size;
   const projection =
     active && elapsed >= 7 && elapsed < days && now.spent > 0
       ? closing - Math.round((now.spent * (days - elapsed)) / elapsed)
       : null;
-  return { history, projection, previous, previousDays, elapsed, now, active };
+  return {
+    expenseDays,
+    estimated,
+    history,
+    projection,
+    previous,
+    previousDays,
+    elapsed,
+    now,
+    active,
+  };
 }
 
 export function budgetSummary(

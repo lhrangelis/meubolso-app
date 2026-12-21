@@ -18,10 +18,12 @@ export function Page({
   title,
   children,
   back = false,
+  from,
 }: {
   title?: string;
   children: ReactNode;
   back?: boolean;
+  from?: string;
 }) {
   return (
     <SafeAreaView
@@ -58,7 +60,12 @@ export function Page({
                   accessibilityRole="button"
                   accessibilityLabel="Adicionar"
                   style={[s.square, { backgroundColor: color.brand }]}
-                  onPress={() => router.push('/despesa')}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/despesa',
+                      params: from ? { from } : {},
+                    })
+                  }
                 >
                   <Icon name="plus" tint="white" />
                 </Pressable>
@@ -178,10 +185,12 @@ export function AccountPicker({
   );
 }
 export function Period({
+  future = false,
   month,
   change,
 }: {
   month: number;
+  future?: boolean;
   change: (n: number) => void;
 }) {
   return (
@@ -196,11 +205,12 @@ export function Period({
             key={dir}
             accessibilityRole="button"
             accessibilityLabel={dir < 0 ? 'Mês anterior' : 'Próximo mês'}
-            disabled={dir > 0 && month >= current()}
+            disabled={dir > 0 && month >= current() + (future ? 12 : 0)}
             onPress={() => change(month + dir)}
             style={{
               padding: 12,
-              opacity: dir > 0 && month >= current() ? 0.25 : 1,
+              opacity:
+                dir > 0 && month >= current() + (future ? 12 : 0) ? 0.25 : 1,
             }}
           >
             <Icon name={dir < 0 ? 'left' : 'right'} size={18} />
@@ -319,9 +329,8 @@ export function List({
                 {dateText(e.at).slice(0, 5)} ·{' '}
                 {transfer
                   ? name(e.account) + ' → ' + name(e.to)
-                  : expense
-                    ? e.category
-                    : e.kind}
+                  : (expense ? e.category : e.kind) +
+                    (account ? '' : ' · ' + name(e.account))}
               </Text>
             </View>
             <Text

@@ -66,12 +66,24 @@ export function Balances({ data }: { data: Analysis }) {
   const [index, setIndex] = useState(5);
   const { history, projection, active } = data;
   const selected = history[index];
-  const values = history.map((p) => p.balance);
+  const values = history.filter((p) => p.available).map((p) => p.balance);
   const high = Math.max(...values),
     low = Math.min(...values);
   const y = (n: number) =>
     high === low ? 60 : 10 + (100 * (high - n)) / (high - low);
-  const points = values.map((n, i) => i * 50 + 25 + ',' + y(n)).join(' ');
+  const points = history
+    .map((p, i) => (p.available ? i * 50 + 25 + ',' + y(p.balance) : ''))
+    .join(' ')
+    .trim();
+  if (!values.length)
+    return (
+      <Card>
+        <Text style={s.body}>Sem saldo neste período</Text>
+        <Text style={s.muted}>
+          A data de referência da conta é posterior ao mês selecionado.
+        </Text>
+      </Card>
+    );
   return (
     <>
       <Card>
@@ -117,16 +129,17 @@ export function Balances({ data }: { data: Analysis }) {
           <View
             style={{ position: 'absolute', inset: 0, flexDirection: 'row' }}
           >
-            {history.map(({ month, balance }, i) => (
+            {history.map(({ month, balance, available }, i) => (
               <Pressable
                 key={month}
+                disabled={!available}
                 accessibilityRole="button"
                 accessibilityLabel={
                   monthName(month) +
                   ' ' +
                   monthDate(month).getFullYear() +
                   ', ' +
-                  money(balance)
+                  (available ? money(balance) : 'sem histórico')
                 }
                 accessibilityState={{ selected: i === index }}
                 onPress={() => setIndex(i)}
@@ -136,23 +149,26 @@ export function Balances({ data }: { data: Analysis }) {
                   justifyContent: 'flex-end',
                 }}
               >
-                <View
-                  style={{
-                    position: 'absolute',
-                    top: y(balance) - 6,
-                    width: 12,
-                    height: 12,
-                    borderRadius: 6,
-                    borderWidth: 3,
-                    borderColor: color.brand,
-                    backgroundColor: i === index ? color.brand : 'white',
-                  }}
-                />
+                {available && (
+                  <View
+                    style={{
+                      position: 'absolute',
+                      top: y(balance) - 6,
+                      width: 12,
+                      height: 12,
+                      borderRadius: 6,
+                      borderWidth: 3,
+                      borderColor: color.brand,
+                      backgroundColor: i === index ? color.brand : 'white',
+                    }}
+                  />
+                )}
                 <Text
                   style={[
                     s.label,
                     {
                       paddingVertical: 9,
+                      opacity: available ? 1 : 0.45,
                       color: index === i ? color.brand : color.soft,
                     },
                     index === i && s.badge,
@@ -165,11 +181,13 @@ export function Balances({ data }: { data: Analysis }) {
           </View>
         </View>
         <Text style={s.muted}>
-          Toque em um mês para consultar o saldo. O cálculo considera os saldos
-          iniciais desde o começo do histórico.
+          Toque em um mês para consultar o saldo.{' '}
+          {data.estimated
+            ? 'Saldo estimado. Há contas sem data de referência. Ajuste em Contas.'
+            : 'Os meses anteriores à primeira conta ficam indisponíveis.'}
         </Text>
       </Card>
-      {active && (
+      {active && index === 5 && (
         <Card>
           <Text style={s.body}>
             Projeção para o fim de {monthName(history[5].month).toLowerCase()}
@@ -192,12 +210,20 @@ export function Balances({ data }: { data: Analysis }) {
               </Text>
               <View style={s.spread}>
                 <Text style={s.muted}>Saldo de hoje</Text>
-                <Text style={s.amount}>{money(values[5])}</Text>
+                <Text style={s.amount}>{money(history[5].balance)}</Text>
               </View>
               <View style={s.spread}>
                 <Text style={s.muted}>Gastos estimados até o fim do mês</Text>
-                <Text style={s.amount}>{money(values[5] - projection)}</Text>
+                <Text style={s.amount}>
+                  {money(history[5].balance - projection)}
+                </Text>
               </View>
+              {data.expenseDays < 3 && (
+                <Text style={s.label}>
+                  Poucos dias com gastos registrados. Uma despesa pontual pode
+                  distorcer a estimativa.
+                </Text>
+              )}
               <Text style={s.muted}>
                 Estimativa pela média diária de gastos deste mês, sem novas
                 receitas ou transferências.

@@ -104,31 +104,36 @@ function useStore(privateMode: boolean, leave: () => void) {
     status,
   };
 }
-const Context = createContext<ReturnType<typeof useStore> | null>(null);
+const Context = createContext<
+  (ReturnType<typeof useStore> & { locked: boolean }) | null
+>(null);
 export function LedgerProvider({
   children,
+  locked,
   privateMode,
   leave,
 }: {
   children: ReactNode;
+  locked: boolean;
   privateMode: boolean;
   leave: () => void;
 }) {
   const store = useStore(privateMode, leave);
   const { status } = store;
   const busy = status === 'loading' || status === 'saving';
-  if (status !== 'ready' && status !== 'saving' && status !== 'failed')
+  if (
+    status !== 'ready' &&
+    status !== 'saving' &&
+    status !== 'failed' &&
+    status !== 'conflict'
+  )
     return (
       <SafeAreaView style={s.page}>
         <View style={s.wrap}>
           <Text style={s.title}>
             {busy
               ? 'Carregando seus dados…'
-              : status === 'conflict'
-                ? 'Dados atualizados em outro dispositivo'
-                : status === 'read'
-                  ? 'Não foi possível carregar os dados'
-                  : 'Gravação não confirmada'}
+              : 'Não foi possível carregar os dados'}
           </Text>
           {!busy && (
             <>
@@ -152,9 +157,9 @@ export function LedgerProvider({
       </SafeAreaView>
     );
   return (
-    <Context.Provider value={store}>
+    <Context.Provider value={{ ...store, locked }}>
       {children}
-      {status === 'failed' && (
+      {(status === 'failed' || status === 'conflict') && (
         <View
           style={{
             position: 'absolute',
@@ -166,12 +171,27 @@ export function LedgerProvider({
           }}
         >
           <View style={[s.card, { padding: 20, gap: 15, maxWidth: 440 }]}>
-            <Text style={s.title}>Gravação não confirmada</Text>
-            <Text style={s.muted}>
-              Seu formulário foi preservado. Verifique a conexão. Se o envio
-              anterior tiver sido salvo, a versão do servidor impedirá uma
-              segunda gravação.
-            </Text>
+            {status === 'conflict' ? (
+              <>
+                <Text style={s.title}>
+                  Dados alterados em outro dispositivo
+                </Text>
+                <Text style={s.muted}>
+                  O rascunho não foi salvo. Volte para conferir os dados antes
+                  de descartá-lo. Para salvar novamente, recarregue a versão
+                  atual.
+                </Text>
+              </>
+            ) : (
+              <>
+                <Text style={s.title}>Gravação não confirmada</Text>
+                <Text style={s.muted}>
+                  Seu formulário foi preservado. Verifique a conexão. Se o envio
+                  anterior tiver sido salvo, a versão do servidor impedirá uma
+                  segunda gravação.
+                </Text>
+              </>
+            )}
             <Pressable
               accessibilityRole="button"
               style={s.action}

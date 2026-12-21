@@ -38,12 +38,12 @@ O identificador `owner` referencia o titular. O banco determina seu valor por me
 | --- | --- | --- |
 | profiles | owner | Usuário do Supabase Auth e revisão atual. |
 | categories | owner, name | Seis categorias iniciais e categorias pessoais por usuário. |
-| accounts | owner, id | Nome único por titular e saldo inicial em centavos. |
+| accounts | owner, id | Nome único, saldo inicial com sinal e data de referência opcional para contas preexistentes. |
 | entries | owner, id | Descrição, valor, tipo, categoria, conta de origem, destino e data financeira. |
 | budgets | owner, month, category | Limite mensal por categoria. |
-| goals | owner, id | Nome, alvo e progresso informado. |
+| goals | owner, id | Nome, alvo, progresso informado e estado de arquivamento. |
 
-As referências de origem e destino usam a chave composta da conta. Uma transferência exige destino distinto e pertencente ao mesmo usuário. A [migração](../supabase/migrations/202612210001_financas.sql) define as restrições e os privilégios.
+As referências de origem e destino usam a chave composta da conta. Uma transferência exige destino distinto e pertencente ao mesmo usuário. A [migração](../supabase/migrations/20261221144210_financas_initial.sql) define as restrições e os privilégios.
 
 ## Leitura e gravação
 
@@ -58,7 +58,7 @@ As referências de origem e destino usam a chave composta da conta. Uma transfer
 
 | Situação | Comportamento |
 | --- | --- |
-| Valor monetário | Conversão para centavos inteiros. Aceita vírgula ou ponto decimal sem separador de milhar. |
+| Valor monetário | Conversão para centavos inteiros. Aceita vírgula ou ponto decimal e valores brasileiros agrupados com vírgula decimal, como 1.234,56. |
 | Saldo de uma conta | Saldo inicial mais receitas e transferências recebidas, menos despesas e transferências enviadas. |
 | Resultado mensal | Receitas menos despesas do mês e das contas filtradas. O saldo inicial e as transferências ficam fora desse cálculo. |
 | Média por despesa | Total gasto dividido pela quantidade de despesas. Sem despesas, o indicador fica sem valor. |
@@ -66,6 +66,14 @@ As referências de origem e destino usam a chave composta da conta. Uma transfer
 | Data | O banco armazena uma data de calendário. O filtro mensal usa ano multiplicado por 12 mais o índice do mês, começando em zero. |
 | Orçamento | Soma das despesas da categoria no mês, comparada ao teto definido. |
 | Meta | Progresso manual. Atualizar uma meta mantém o saldo bancário inalterado. |
+
+## Regras da Fase 4.1
+
+- A referência é uma data civil no começo do dia. As operações do dia entram uma vez. O aplicativo e a função de gravação verificam as duas pontas de transferências. O saldo inicial entra no mês da referência. Contas sem data preservam o cálculo anterior. Uma base sem data e diferente de zero gera um aviso de estimativa.
+- O percentual de uso do orçamento é truncado. Um excesso abaixo de 1 ponto percentual recebe a indicação de mais de 100%. Os estados de limite usam centavos. A tela mostra gastos descobertos mesmo sem limites e permite antecipar orçamentos em até 12 meses.
+- Remover um orçamento mantém os lançamentos. Arquivar uma meta preserva o progresso. A exclusão de conta exige outra conta existente, saldo inicial zero e ausência de lançamentos vinculados.
+- O gráfico mostra a projeção apenas no ponto atual. Com menos de três dias de despesas, indica a fragilidade da estimativa. Nenhuma despesa é descartada automaticamente.
+- Durante o bloqueio local com biometria, o formulário permanece montado em memória e oculto. O encerramento de sessão ou do processo descarta rascunhos. Em conflito, o usuário pode conferir o formulário antes de recarregar. Não há mesclagem automática.
 
 ## Sessões e limites
 

@@ -20,6 +20,7 @@ import {
   select,
   byCategory,
   budgetSummary,
+  budgetPercent,
   type Category,
   type Goal,
 } from '../domain/ledger';
@@ -29,6 +30,8 @@ export default function Planning() {
     useLedger();
   const [month, change] = useState(current());
   const [mode, tab] = useState('Orçamentos');
+  const [archived, showArchive] = useState(false),
+    [removing, ask] = useState(false);
   const [editing, edit] = useState(false);
   const [category, pick] = useState<Category>('Alimentação');
   const [value, limit] = useState(''),
@@ -41,11 +44,13 @@ export default function Planning() {
   const expenses = byCategory(select(entries, month));
   const summary = budgetSummary(items, expenses);
   function choose(c: Category) {
+    ask(false);
     pick(c);
     const existing = items.find((i) => i.category === c);
     limit(existing ? decimal(existing.limit) : '');
   }
   function start(goal?: Goal, c: Category = 'Alimentação') {
+    ask(false);
     edit(true);
     warn('');
     identify(goal?.id ?? '');
@@ -102,6 +107,7 @@ export default function Planning() {
       />
       {budget && (
         <Period
+          future
           month={month}
           change={(m) => {
             change(m);
@@ -109,34 +115,47 @@ export default function Planning() {
           }}
         />
       )}
-      {budget && !editing && !hidden && summary.limit > 0 && (
-        <Card>
-          <View style={s.spread}>
-            <Text style={s.body}>Orçamento do mês</Text>
-            <Text style={s.badge}>
-              {Math.round((summary.covered * 100) / summary.limit)}% usado
-            </Text>
-          </View>
-          <Text style={s.amount}>
-            {amount(summary.covered)} de {amount(summary.limit)}
-          </Text>
-          <Bar
-            ratio={Math.min(1, summary.covered / summary.limit)}
-            tint={summary.covered > summary.limit ? color.expense : color.brand}
-          />
-          {summary.exceeded > 0 && (
-            <Text style={[s.label, { color: color.expense }]}>
-              {summary.exceeded === 1
-                ? '1 categoria acima do limite'
-                : summary.exceeded + ' categorias acima do limite'}
-            </Text>
-          )}
-          <View style={s.spread}>
-            <Text style={s.muted}>Gastos sem orçamento</Text>
-            <Text style={s.amount}>{amount(summary.outside)}</Text>
-          </View>
-        </Card>
-      )}
+      {budget &&
+        !editing &&
+        !hidden &&
+        (summary.limit > 0 || summary.outside > 0) && (
+          <Card>
+            <View style={s.spread}>
+              <Text style={s.body}>Orçamento do mês</Text>
+              {summary.limit > 0 && (
+                <Text style={s.badge}>
+                  {budgetPercent(summary.covered, summary.limit)} usado
+                </Text>
+              )}
+            </View>
+            {summary.limit > 0 && (
+              <>
+                <Text style={s.amount}>
+                  {amount(summary.covered)} de {amount(summary.limit)}
+                </Text>
+                <Bar
+                  ratio={Math.min(1, summary.covered / summary.limit)}
+                  tint={
+                    summary.covered > summary.limit
+                      ? color.expense
+                      : color.brand
+                  }
+                />
+              </>
+            )}
+            {summary.exceeded > 0 && (
+              <Text style={[s.label, { color: color.expense }]}>
+                {summary.exceeded === 1
+                  ? '1 categoria acima do limite'
+                  : summary.exceeded + ' categorias acima do limite'}
+              </Text>
+            )}
+            <View style={s.spread}>
+              <Text style={s.muted}>Gastos sem orçamento</Text>
+              <Text style={s.amount}>{amount(summary.outside)}</Text>
+            </View>
+          </Card>
+        )}
       {editing ? (
         <Card>
           {budget ? (
@@ -173,14 +192,47 @@ export default function Planning() {
             press={save}
           />
           <LinkText label="Cancelar" press={() => edit(false)} />
+          {budget && items.some((b) => b.category === category) && (
+            <LinkText
+              danger
+              label={
+                removing ? 'Confirmar remoção de ' + category : 'Remover limite'
+              }
+              press={async () => {
+                if (!removing) return ask(true);
+                if (
+                  await set((d) => ({
+                    ...d,
+                    budgets: d.budgets.filter(
+                      (b) => b.month !== month || b.category !== category,
+                    ),
+                  }))
+                )
+                  edit(false);
+              }}
+            />
+          )}
         </Card>
       ) : (
         <>
-          <Action
-            plus
-            label={budget ? 'Definir orçamento' : 'Nova meta'}
-            press={() => start()}
-          />
+          {!budget && goals.some((g) => g.archived) && (
+            <LinkText
+              label={archived ? 'Ver metas ativas' : 'Ver metas arquivadas'}
+              press={() => showArchive(!archived)}
+            />
+          )}
+          {hidden && (
+            <Text style={s.muted}>
+              Mostre os valores no Início para editar o planejamento.
+            </Text>
+          )}
+          {!hidden && (budget || !archived) && (
+            <Action
+              plus
+              label={budget ? 'Definir orçamento' : 'Nova meta'}
+              press={() => start()}
+            />
+          )}
           {budget
             ? items.map((b) => {
                 const used =
@@ -190,10 +242,12 @@ export default function Planning() {
                   <Card key={b.category}>
                     <View style={s.spread}>
                       <Text style={s.body}>{b.category}</Text>
-                      <LinkText
-                        label="Editar limite"
-                        press={() => start(undefined, b.category)}
-                      />
+                      {!hidden && (
+                        <LinkText
+                          label="Editar limite"
+                          press={() => start(undefined, b.category)}
+                        />
+                      )}
                     </View>
                     <View style={s.spread}>
                       <Text style={s.label}>
@@ -201,7 +255,7 @@ export default function Planning() {
                       </Text>
                       {!hidden && (
                         <Text style={s.label}>
-                          {Math.floor((used / b.limit) * 100)}%
+                          {budgetPercent(used, b.limit)}
                         </Text>
                       )}
                     </View>
@@ -213,43 +267,79 @@ export default function Planning() {
                     )}
                     <View style={s.spread}>
                       <Text
-                        style={[s.muted, diff < 0 && { color: color.expense }]}
+                        style={[
+                          s.muted,
+                          !hidden && diff < 0 && { color: color.expense },
+                        ]}
                       >
-                        {diff < 0 ? 'Excesso' : 'Restam'}{' '}
+                        {hidden
+                          ? ''
+                          : diff < 0
+                            ? 'Excesso'
+                            : diff === 0
+                              ? 'Limite atingido'
+                              : 'Restam'}{' '}
                         {amount(Math.abs(diff))}
                       </Text>
-                      <LinkText
-                        label="Ver gastos"
-                        press={() => goStatement(month, '', b.category)}
-                      />
+                      {month <= current() && (
+                        <LinkText
+                          label="Ver gastos"
+                          press={() => goStatement(month, '', b.category)}
+                        />
+                      )}
                     </View>
                   </Card>
                 );
               })
-            : goals.map((g) => (
-                <Card key={g.id}>
-                  <Text style={s.body}>{g.name}</Text>
-                  <View style={s.spread}>
-                    <Text style={s.label}>
-                      {amount(g.saved)} de {amount(g.target)}
-                    </Text>
-                    {!hidden && (
-                      <Text style={s.badge}>
-                        {Math.floor((g.saved / g.target) * 100)}%
+            : goals
+                .filter((g) => !!g.archived === archived)
+                .map((g) => (
+                  <Card key={g.id}>
+                    <Text style={s.body}>{g.name}</Text>
+                    <View style={s.spread}>
+                      <Text style={s.label}>
+                        {amount(g.saved)} de {amount(g.target)}
                       </Text>
-                    )}
-                  </View>
-                  {!hidden && <Bar ratio={g.saved / g.target} />}
-                  <View style={s.spread}>
-                    <Text style={s.muted}>
-                      {g.saved >= g.target
-                        ? 'Meta atingida'
-                        : 'Faltam ' + amount(g.target - g.saved)}
-                    </Text>
-                    <LinkText label="Atualizar meta" press={() => start(g)} />
-                  </View>
-                </Card>
-              ))}
+                      {!hidden && (
+                        <Text style={s.badge}>
+                          {Math.floor((g.saved / g.target) * 100)}%
+                        </Text>
+                      )}
+                    </View>
+                    {!hidden && <Bar ratio={g.saved / g.target} />}
+                    <View style={s.spread}>
+                      <Text style={s.muted}>
+                        {hidden
+                          ? '••••'
+                          : g.saved >= g.target
+                            ? 'Meta atingida'
+                            : 'Faltam ' + amount(g.target - g.saved)}
+                      </Text>
+                      {!archived && !hidden && (
+                        <LinkText
+                          label="Atualizar meta"
+                          press={() => start(g)}
+                        />
+                      )}
+                      <LinkText
+                        label={archived ? 'Reativar meta' : 'Arquivar meta'}
+                        press={async () => {
+                          if (
+                            await set((d) => ({
+                              ...d,
+                              goals: d.goals.map((x) =>
+                                x.id === g.id
+                                  ? { ...x, archived: !archived }
+                                  : x,
+                              ),
+                            }))
+                          )
+                            showArchive(false);
+                        }}
+                      />
+                    </View>
+                  </Card>
+                ))}
           {budget && !items.length && (
             <Text style={s.muted}>Nenhum orçamento para este mês.</Text>
           )}

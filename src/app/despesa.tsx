@@ -5,6 +5,8 @@ import { useLocalSearchParams } from 'expo-router';
 import { useLedger } from '../state/ledger';
 import {
   dateText,
+  formatDateInput,
+  beforeOpening,
   decimal,
   parseCents,
   parseDate,
@@ -22,12 +24,14 @@ import {
   closePage,
 } from '../shared';
 export default function Transaction() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
-  const { accounts, set, entries, categoryNames } = useLedger(),
+  const { id, from } = useLocalSearchParams<{ id?: string; from?: string }>();
+  const { accounts, hidden, set, entries, categoryNames } = useLedger(),
     old = entries.find((e) => e.id === id);
   const [kind, type] = useState<Kind>(old?.kind ?? 'Despesa');
   const [category, choose] = useState<Category>(old?.category ?? 'Outros');
-  const [account, pick] = useState(old?.account ?? accounts[0].id);
+  const [account, pick] = useState(
+    old?.account ?? accounts.find((a) => a.id === from)?.id ?? accounts[0].id,
+  );
   const [to, dest] = useState(
     old?.to ?? accounts.find((a) => a.id !== account)?.id ?? '',
   );
@@ -46,6 +50,18 @@ export default function Transaction() {
       return warn('Informe uma data válida até hoje em DD/MM/AAAA.');
     if (transfer && (!to || to === account))
       return warn('Cadastre outra conta e selecione um destino diferente.');
+    const invalid = beforeOpening(
+      accounts,
+      at,
+      account,
+      transfer ? to : undefined,
+    );
+    if (invalid)
+      return warn(
+        'Data anterior à referência de ' +
+          invalid.name +
+          '. Confira a data em Contas.',
+      );
     if (saving.current) return;
     saving.current = true;
     const item = {
@@ -67,6 +83,14 @@ export default function Transaction() {
     if (saved) closePage();
     else saving.current = false;
   }
+  if (old && hidden)
+    return (
+      <Page title="Valores ocultos" back>
+        <Text style={s.muted}>
+          Mostre os valores no Início para editar este lançamento.
+        </Text>
+      </Page>
+    );
   return (
     <Page title={old ? 'Editar lançamento' : 'Adicionar'} back>
       <Choices
@@ -110,7 +134,7 @@ export default function Transaction() {
         <View style={{ gap: 9 }}>
           <View style={s.spread}>
             <Text style={s.label}>Categoria</Text>
-            <CategoryEditor selected={choose} />
+            <CategoryEditor selected={choose} current={category} />
           </View>
           <Choices
             icons
@@ -120,7 +144,12 @@ export default function Transaction() {
           />
         </View>
       )}
-      <Input label="Data (DD/MM/AAAA)" value={date} change={day} />
+      <Input
+        label="Data (DD/MM/AAAA)"
+        value={date}
+        change={(v) => day(formatDateInput(v))}
+        placeholder="DD/MM/AAAA"
+      />
       <ErrorText text={error} />
       <Action
         label={old ? 'Salvar alterações' : 'Salvar ' + kind.toLowerCase()}
