@@ -1,0 +1,230 @@
+import { useState } from 'react';
+import { Text, View } from 'react-native';
+import {
+  Card,
+  Page,
+  Choices,
+  Bar,
+  Period,
+  Input,
+  ErrorText,
+  LinkText,
+  goStatement,
+} from '../shared';
+import { s, Action, color } from '../ui';
+import { useLedger } from '../state/ledger';
+import {
+  categoryNames,
+  current,
+  decimal,
+  parseCents,
+  select,
+  byCategory,
+  type Category,
+  type Goal,
+} from '../domain/ledger';
+
+export default function Planning() {
+  const { entries, goals, budgets, amount, hidden, set } = useLedger();
+  const [month, change] = useState(current());
+  const [mode, tab] = useState('Orçamentos');
+  const [editing, edit] = useState(false);
+  const [category, pick] = useState<Category>('Alimentação');
+  const [value, limit] = useState(''),
+    [name, label] = useState(''),
+    [saved, progress] = useState(''),
+    [id, identify] = useState(''),
+    [error, warn] = useState('');
+  const budget = mode === 'Orçamentos';
+  const items = budgets.filter((b) => b.month === month);
+  const expenses = byCategory(select(entries, month));
+  function choose(c: Category) {
+    pick(c);
+    const existing = items.find((i) => i.category === c);
+    limit(existing ? decimal(existing.limit) : '');
+  }
+  function start(goal?: Goal, c: Category = 'Alimentação') {
+    edit(true);
+    warn('');
+    identify(goal?.id ?? '');
+    label(goal?.name ?? '');
+    progress(goal ? decimal(goal.saved) : '0,00');
+    if (budget) choose(c);
+    else limit(goal ? decimal(goal.target) : '');
+  }
+  function save() {
+    const target = parseCents(value),
+      sum = parseCents(saved, true);
+    if (!target) return warn('Informe um valor maior que zero.');
+    if (budget) {
+      set((d) => ({
+        ...d,
+        budgets: [
+          ...d.budgets.filter(
+            (b) => b.month !== month || b.category !== category,
+          ),
+          { month, category, limit: target },
+        ],
+      }));
+    } else {
+      if (!name.trim() || sum === null)
+        return warn('Preencha o nome e o valor acumulado, que pode ser zero.');
+      const goal = {
+        name: name.trim(),
+        target,
+        saved: sum,
+        id: id || String(Date.now()),
+      };
+      set((d) => ({
+        ...d,
+        goals: [...d.goals.filter((g) => g.id !== id), goal],
+      }));
+    }
+    edit(false);
+  }
+  return (
+    <Page title="Planejamento">
+      <Choices
+        items={['Orçamentos', 'Metas']}
+        value={mode}
+        change={(v) => {
+          tab(v);
+          edit(false);
+        }}
+      />
+      {budget && (
+        <Period
+          month={month}
+          change={(m) => {
+            change(m);
+            edit(false);
+          }}
+        />
+      )}
+      {editing ? (
+        <Card>
+          {budget ? (
+            <Choices
+              items={categoryNames}
+              value={category}
+              change={(v) => choose(v as Category)}
+            />
+          ) : (
+            <Input
+              label="Nome da meta"
+              value={name}
+              change={label}
+              placeholder="Ex. Viagem"
+            />
+          )}
+          <Input
+            number
+            label={budget ? 'Limite mensal (R$)' : 'Valor da meta (R$)'}
+            value={value}
+            change={limit}
+          />
+          {!budget && (
+            <Input
+              number
+              label="Valor acumulado (R$)"
+              value={saved}
+              change={progress}
+            />
+          )}
+          <ErrorText text={error} />
+          <Action
+            label={budget ? 'Salvar orçamento' : 'Salvar meta'}
+            press={save}
+          />
+          <LinkText label="Cancelar" press={() => edit(false)} />
+        </Card>
+      ) : (
+        <>
+          <Action
+            plus
+            label={budget ? 'Definir orçamento' : 'Nova meta'}
+            press={() => start()}
+          />
+          {budget
+            ? items.map((b) => {
+                const used =
+                  expenses.find((g) => g.category === b.category)?.value ?? 0;
+                const diff = b.limit - used;
+                return (
+                  <Card key={b.category}>
+                    <View style={s.spread}>
+                      <Text style={s.body}>{b.category}</Text>
+                      <LinkText
+                        label="Editar limite"
+                        press={() => start(undefined, b.category)}
+                      />
+                    </View>
+                    <View style={s.spread}>
+                      <Text style={s.label}>
+                        {amount(used)} de {amount(b.limit)}
+                      </Text>
+                      {!hidden && (
+                        <Text style={s.label}>
+                          {Math.floor((used / b.limit) * 100)}%
+                        </Text>
+                      )}
+                    </View>
+                    {!hidden && (
+                      <Bar
+                        ratio={used / b.limit}
+                        tint={diff < 0 ? color.expense : color.brand}
+                      />
+                    )}
+                    <View style={s.spread}>
+                      <Text
+                        style={[s.muted, diff < 0 && { color: color.expense }]}
+                      >
+                        {diff < 0 ? 'Excesso' : 'Restam'}{' '}
+                        {amount(Math.abs(diff))}
+                      </Text>
+                      <LinkText
+                        label="Ver gastos"
+                        press={() => goStatement(month, '', b.category)}
+                      />
+                    </View>
+                  </Card>
+                );
+              })
+            : goals.map((g) => (
+                <Card key={g.id}>
+                  <Text style={s.body}>{g.name}</Text>
+                  <View style={s.spread}>
+                    <Text style={s.label}>
+                      {amount(g.saved)} de {amount(g.target)}
+                    </Text>
+                    {!hidden && (
+                      <Text style={s.badge}>
+                        {Math.floor((g.saved / g.target) * 100)}%
+                      </Text>
+                    )}
+                  </View>
+                  {!hidden && <Bar ratio={g.saved / g.target} />}
+                  <View style={s.spread}>
+                    <Text style={s.muted}>
+                      {g.saved >= g.target
+                        ? 'Meta atingida'
+                        : 'Faltam ' + amount(g.target - g.saved)}
+                    </Text>
+                    <LinkText label="Atualizar meta" press={() => start(g)} />
+                  </View>
+                </Card>
+              ))}
+          {budget && !items.length && (
+            <Text style={s.muted}>Nenhum orçamento para este mês.</Text>
+          )}
+          {!budget && (
+            <Text style={s.muted}>
+              Atualizar o progresso manualmente mantém o saldo das contas
+              inalterado.
+            </Text>
+          )}
+        </>
+      )}
+    </Page>
+  );
+}

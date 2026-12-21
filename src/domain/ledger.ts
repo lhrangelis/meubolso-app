@@ -2,34 +2,190 @@ export const categoryNames = [
   'Alimentação',
   'Transporte',
   'Compras',
+  'Moradia',
+  'Lazer',
   'Outros',
 ] as const;
 export type Category = (typeof categoryNames)[number];
+export type Kind = 'Despesa' | 'Receita' | 'Transferência';
 export type Entry = {
-  category: Category;
   id: string;
   title: string;
   cents: number;
   at: number;
+  kind: Kind;
+  category: Category;
+  account: string;
+  to?: string;
 };
-
-export const opening = 100_000;
-
-export function parseCents(input: string): number | null {
+export type Account = { name: string; id: string; opening: number };
+export type Goal = { name: string; id: string; target: number; saved: number };
+export type Budget = { category: Category; limit: number; month: number };
+export type Data = {
+  accounts: Account[];
+  entries: Entry[];
+  budgets: Budget[];
+  goals: Goal[];
+};
+export function parseCents(input: string, allowZero = false): number | null {
   const match = /^(\d{1,8})(?:[,.](\d{1,2}))?$/.exec(input.trim());
   if (!match) return null;
   const cents =
     Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0'));
-  return cents > 0 ? cents : null;
+  return cents > 0 || allowZero ? cents : null;
 }
-
-export function totals(entries: readonly Entry[]) {
-  const spent = entries.reduce((sum, entry) => sum + entry.cents, 0);
-  return { spent, balance: opening - spent };
-}
-
 const brl = new Intl.NumberFormat('pt-BR', {
   style: 'currency',
   currency: 'BRL',
 });
 export const money = (cents: number) => brl.format(cents / 100);
+export const decimal = (cents: number) =>
+  (cents / 100).toFixed(2).replace('.', ',');
+export const dateText = (at: number) =>
+  new Date(at).toLocaleDateString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+export function parseDate(value: string) {
+  const m = /^(\d\d)\/(\d\d)\/(\d{4})$/.exec(value);
+  if (!m) return null;
+  const day = new Date(+m[3], +m[2] - 1, +m[1]);
+  return day.getTime() <= Date.now() && dateText(day.getTime()) === value
+    ? day.getTime()
+    : null;
+}
+export function monthOf(time: number) {
+  const d = new Date(time);
+  return d.getFullYear() * 12 + d.getMonth();
+}
+export const current = () => monthOf(Date.now());
+export const monthDate = (month: number, day = 1) =>
+  new Date(Math.floor(month / 12), month % 12, day);
+export function monthName(month: number) {
+  const label = monthDate(month).toLocaleString('pt-BR', { month: 'long' });
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+export function select(entries: Entry[], month: number, account = '') {
+  return entries.filter(
+    (e) =>
+      monthOf(e.at) === month &&
+      (!account || e.account === account || e.to === account),
+  );
+}
+export function totals(entries: Entry[]) {
+  let spent = 0,
+    income = 0,
+    count = 0;
+  for (const e of entries) {
+    if (e.kind === 'Receita') income += e.cents;
+    if (e.kind === 'Despesa') {
+      spent += e.cents;
+      count++;
+    }
+  }
+  return { income, spent, result: income - spent, count };
+}
+export function balance(a: Account, entries: Entry[]) {
+  return entries.reduce(
+    (v, e) =>
+      v +
+      (e.account === a.id
+        ? e.kind === 'Receita'
+          ? e.cents
+          : -e.cents
+        : e.to === a.id
+          ? e.cents
+          : 0),
+    a.opening,
+  );
+}
+export function byCategory(entries: Entry[]) {
+  return categoryNames
+    .map((category) => ({
+      category,
+      value: totals(entries.filter((e) => e.category === category)).spent,
+    }))
+    .sort((a, b) => b.value - a.value);
+}
+export function sample(empty = false): Data {
+  if (empty)
+    return {
+      accounts: [{ id: '1', name: 'Conta pessoal', opening: 100000 }],
+      entries: [],
+      goals: [],
+      budgets: [],
+    };
+  const month = current();
+  const entries: Entry[] = [];
+  function add(
+    n: number,
+    day: number,
+    title: string,
+    cents: number,
+    category: Category,
+    kind: Kind = 'Despesa',
+    account = '1',
+  ) {
+    const at = monthDate(
+      month - n,
+      Math.min(day, n ? 28 : new Date().getDate()),
+    ).getTime();
+    entries.unshift({
+      id: 'demo' + entries.length,
+      title,
+      cents,
+      kind,
+      account,
+      category,
+      at,
+      to: kind === 'Transferência' ? '2' : undefined,
+    });
+  }
+  for (let n = 5; n >= 0; n--) {
+    add(
+      n,
+      1,
+      'Salário',
+      [520000, 490000, 510000, 440000, 470000, 410000][n],
+      'Outros',
+      'Receita',
+    );
+    add(n, 2, 'Aluguel', 165000, 'Moradia');
+    add(n, 5, 'Supermercado', 47800 + n * 700, 'Alimentação');
+    add(n, 7, 'Metrô', 18400, 'Transporte');
+    add(n, 9, 'Cinema', 12400, 'Lazer');
+    add(
+      n,
+      11,
+      'Loja de roupas',
+      [24600, 79200, 33200, 99200, 55200, 32000][n],
+      'Compras',
+    );
+    add(n, 13, 'Reserva mensal', 40000, 'Outros', 'Transferência');
+    add(n, 15, 'Projeto freelance', 65000, 'Outros', 'Receita');
+    add(n, 17, 'Café da tarde', 2450, 'Alimentação');
+    add(n, 18, 'Aplicativo de transporte', 3280, 'Transporte');
+    add(n, 20, 'Almoço', 4500, 'Alimentação');
+  }
+  return {
+    accounts: [
+      { id: '1', name: 'Conta pessoal', opening: 100000 },
+      { id: '2', name: 'Poupança', opening: 50000 },
+    ],
+    entries,
+    budgets: [
+      { category: 'Alimentação', limit: 80000, month },
+      { category: 'Transporte', limit: 35000, month },
+      { category: 'Lazer', limit: 40000, month },
+    ],
+    goals: [
+      {
+        id: 'reserva',
+        name: 'Reserva de emergência',
+        target: 1000000,
+        saved: 360000,
+      },
+    ],
+  };
+}

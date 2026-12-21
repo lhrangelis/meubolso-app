@@ -17,6 +17,17 @@ export const color = {
 };
 
 const paths = {
+  home: 'M3 10L12 3L21 10V21H15V14H9V21H3Z',
+  list: 'M8 5H21M8 12H21M8 19H21M3 5h.2M3 12h.2M3 19h.2',
+  chart: 'M4 20V10H8V20ZM10 20V4H14V20ZM16 20V13H20V20Z',
+  target:
+    'M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0M17 12a5 5 0 1 1-10 0a5 5 0 1 1 10 0M12 12h.1',
+  swap: 'M3 7H21L17 3M21 17H3L7 21',
+  in: 'M19 5L5 19H18M5 19V6',
+  left: 'M15 5L8 12L15 19',
+  right: 'M9 5L16 12L9 19',
+  star: 'M12 2L15 9L22 10L17 15L18 22L12 18L6 22L7 15L2 10L9 9Z',
+
   plus: 'M12 5v14M5 12h14',
   back: 'M20 12H4m7-7-7 7 7 7',
   bank: 'M2 9 12 3 22 9H2ZM5 12v6m7-6v6m7-6v6M3 21h18',
@@ -76,6 +87,8 @@ export const categories: Record<
   Alimentação: { name: 'food', bg: '#FCEDDE', fg: '#974D1F' },
   Transporte: { name: 'bus', bg: '#E8EFFF', fg: '#3559A4' },
   Compras: { name: 'bag', bg: '#F1EAFB', fg: '#795299' },
+  Moradia: { name: 'home', bg: '#DEF4EE', fg: '#087F68' },
+  Lazer: { name: 'star', bg: '#FFF1DC', fg: '#95611A' },
   Outros: { name: 'other', bg: '#EDF0F4', fg: color.soft },
 };
 export function Action({
@@ -107,7 +120,7 @@ export const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: color.canvas },
   wrap: {
     width: '100%',
-    maxWidth: 536,
+    maxWidth: 580,
     alignSelf: 'center',
     paddingHorizontal: 20,
     paddingTop: 24,

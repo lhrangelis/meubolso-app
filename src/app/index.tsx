@@ -1,12 +1,11 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
+import { View, Text, Pressable } from 'react-native';
 import { router } from 'expo-router';
+import Svg, { Path } from 'react-native-svg';
+import { s, Brand, color, Icon, Action } from '../ui';
+import { Page, Card, List, LinkText, Bar, goStatement } from '../shared';
+import { current, monthName, select, totals, sample } from '../domain/ledger';
 import { useLedger } from '../state/ledger';
-import { money, opening, totals, type Entry } from '../domain/ledger';
-import { Brand, Action, Icon, s, color, categories } from '../ui';
-
 function Ribbon() {
   return (
     <Svg
@@ -28,179 +27,127 @@ function Ribbon() {
     </Svg>
   );
 }
-function Movement({ entry, hidden }: { entry?: Entry; hidden: boolean }) {
-  const icon = entry
-    ? categories[entry.category]
-    : { name: 'bank' as const, bg: color.mint, fg: color.dark };
-  const time = entry
-    ? new Date(entry.at).toLocaleTimeString('pt-BR', {
-        hour: '2-digit',
-        minute: '2-digit',
-      })
-    : '';
-  return (
-    <View style={[s.row, { paddingVertical: 17, flexWrap: 'wrap' }]}>
-      <View style={[s.square, { backgroundColor: icon.bg }]}>
-        <Icon name={icon.name} tint={icon.fg} />
-      </View>
-      <View style={{ flex: 1, minWidth: 90, gap: 3 }}>
-        <Text style={s.body}>{entry?.title ?? 'Saldo inicial'}</Text>
-        <Text style={[s.muted, { fontSize: 13 }]}>
-          {entry ? entry.category + ' · ' + time : 'Conta pessoal'}
-        </Text>
-      </View>
-      <Text
-        style={[
-          s.amount,
-          { color: entry ? color.expense : color.ink, marginLeft: 'auto' },
-        ]}
-      >
-        {hidden ? '••••' : money(entry ? -entry.cents : opening)}
-      </Text>
-    </View>
-  );
-}
+
 export default function Home() {
-  const { entries, reset } = useLedger();
-  const [hidden, setHidden] = useState(false);
-  const [confirm, setConfirm] = useState(false);
-  const { balance, spent } = totals(entries);
-  const amount = (cents: number) => (hidden ? '••••' : money(cents));
+  const { entries, hidden, hide, amount, total, set, budgets } = useLedger();
+  const [reset, ask] = useState(false);
+  const month = current(),
+    rows = select(entries, month),
+    { income, spent } = totals(rows);
+  const limits = budgets
+    .filter((b) => b.month === month)
+    .map((b) => ({
+      ...b,
+      used: totals(rows.filter((e) => e.category === b.category)).spent,
+    }))
+    .sort((a, b) => b.used / b.limit - a.used / a.limit);
+  const top = limits[0];
   return (
-    <SafeAreaView style={s.page}>
-      <ScrollView contentContainerStyle={s.wrap}>
-        <Brand />
-        <View style={[s.card, { padding: 20, marginTop: 6 }]}>
-          <Ribbon />
-          <View style={[s.row, { gap: 6 }]}>
-            <Text style={[s.muted, { fontWeight: '500', fontSize: 15 }]}>
-              Saldo disponível
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={
-                hidden ? 'Mostrar valores' : 'Ocultar valores'
-              }
-              hitSlop={10}
-              style={{ padding: 4 }}
-              onPress={() => setHidden(!hidden)}
-            >
-              <Icon
-                name={hidden ? 'hidden' : 'eye'}
-                size={19}
-                tint={color.soft}
-              />
-            </Pressable>
-          </View>
-          <Text
-            adjustsFontSizeToFit
-            numberOfLines={1}
-            style={[
-              s.amount,
-              {
-                fontSize: 37,
-                letterSpacing: -1.4,
-                marginTop: 5,
-                marginBottom: 24,
-              },
-            ]}
+    <Page>
+      <Brand />
+      <View style={[s.card, { padding: 18, gap: 12 }]}>
+        <Ribbon />
+        <View style={s.row}>
+          <Text style={s.muted}>Saldo disponível</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={hidden ? 'Mostrar valores' : 'Ocultar valores'}
+            hitSlop={12}
+            onPress={() => hide(!hidden)}
           >
-            {amount(balance)}
-          </Text>
-          <View style={[s.line, s.row, { paddingTop: 17, flexWrap: 'wrap' }]}>
-            <View style={{ flex: 1, minWidth: 96, gap: 6 }}>
-              <Text style={s.muted}>Saldo inicial</Text>
-              <Text style={s.amount}>{amount(opening)}</Text>
-            </View>
-            <View
-              style={{
-                flex: 1,
-                minWidth: 96,
-                gap: 6,
-                paddingLeft: 16,
-                borderLeftWidth: 1,
-                borderColor: color.line,
-              }}
-            >
-              <Text style={s.muted}>Despesas</Text>
-              <Text
-                style={[s.amount, { color: spent ? color.expense : color.ink }]}
-              >
-                {amount(spent)}
-              </Text>
-            </View>
-          </View>
-        </View>
-        <Action
-          plus
-          label="Nova despesa"
-          press={() => {
-            setConfirm(false);
-            router.push('/despesa');
-          }}
-        />
-        <View style={[s.spread, { marginTop: 12 }]}>
-          <Text style={s.title}>Extrato</Text>
-          <Text style={s.muted}>
-            {entries.length + 1} {entries.length ? 'lançamentos' : 'lançamento'}
-          </Text>
-        </View>
-        <View style={[s.card, { paddingHorizontal: 16, marginTop: -6 }]}>
-          {entries.map((item) => (
-            <View key={item.id}>
-              <Movement entry={item} hidden={hidden} />
-              <View style={s.line} />
-            </View>
-          ))}
-          <Movement hidden={hidden} />
+            <Icon
+              name={hidden ? 'hidden' : 'eye'}
+              tint={color.soft}
+              size={19}
+            />
+          </Pressable>
         </View>
         <Text
-          style={[
-            s.muted,
-            { textAlign: 'center', fontSize: 13, paddingHorizontal: 8 },
-          ]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          style={[s.amount, { fontSize: 35, letterSpacing: -1.3 }]}
         >
-          Os dados são fictícios e serão apagados ao recarregar o aplicativo.
+          {amount(total)}
         </Text>
-        {entries.length > 0 &&
-          (confirm ? (
-            <View style={[s.card, { padding: 18, gap: 16 }]}>
-              <Text style={s.body}>Apagar as despesas da demonstração?</Text>
-              <View style={s.spread}>
-                <Pressable
-                  accessibilityRole="button"
-                  hitSlop={10}
-                  onPress={() => setConfirm(false)}
-                >
-                  <Text style={s.label}>Cancelar</Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  hitSlop={10}
-                  onPress={() => {
-                    reset();
-                    setConfirm(false);
-                  }}
-                >
-                  <Text style={[s.label, { color: color.expense }]}>
-                    Apagar despesas
-                  </Text>
-                </Pressable>
-              </View>
-            </View>
-          ) : (
-            <Pressable
-              accessibilityRole="button"
-              style={[s.row, { alignSelf: 'center', padding: 10, gap: 7 }]}
-              onPress={() => setConfirm(true)}
-            >
-              <Icon name="reset" size={17} tint={color.dark} />
-              <Text style={[s.label, { color: color.dark }]}>
-                Reiniciar demonstração
+        <View style={[s.spread, s.line, { paddingTop: 12 }]}>
+          {['Receitas', 'Despesas'].map((l, i) => (
+            <View key={l} style={{ gap: 5 }}>
+              <Text style={s.muted}>
+                {l} · {monthName(month).slice(0, 3)}
               </Text>
-            </Pressable>
+              <Text
+                style={[s.amount, { color: i ? color.expense : color.income }]}
+              >
+                {amount(i ? spent : income)}
+              </Text>
+            </View>
           ))}
-      </ScrollView>
-    </SafeAreaView>
+        </View>
+      </View>
+      <Action
+        plus
+        label="Adicionar lançamento"
+        press={() => router.push('/despesa')}
+      />
+      {top && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.replace('/planejamento')}
+        >
+          <Card>
+            <View style={s.spread}>
+              <Text style={s.body}>{top.category}</Text>
+              <Text style={s.label}>
+                {hidden
+                  ? '••••'
+                  : Math.round((top.used / top.limit) * 100) + '% do limite'}
+              </Text>
+            </View>
+            {!hidden && (
+              <Bar
+                ratio={top.used / top.limit}
+                tint={top.used > top.limit ? color.expense : color.brand}
+              />
+            )}
+            <View style={s.spread}>
+              <Text style={s.muted}>
+                {amount(top.used)} de {amount(top.limit)}
+              </Text>
+              <Icon name="right" size={16} />
+            </View>
+          </Card>
+        </Pressable>
+      )}
+      <View style={s.spread}>
+        <Text style={s.title}>Últimos lançamentos</Text>
+        <LinkText label="Ver extrato" press={() => goStatement(month)} />
+      </View>
+      <List rows={rows.slice(0, 3)} />
+      <Text style={s.muted}>
+        Dados fictícios. Ao recarregar, a demonstração volta ao estado inicial.
+      </Text>
+      {!reset ? (
+        <LinkText label="Reiniciar demonstração" press={() => ask(true)} />
+      ) : (
+        <Card>
+          <Text style={s.body}>Substituir todos os dados da sessão?</Text>
+          <LinkText
+            label="Restaurar exemplos"
+            press={() => {
+              set(sample());
+              ask(false);
+            }}
+          />
+          <LinkText
+            label="Começar só com R$ 1.000"
+            press={() => {
+              set(sample(true));
+              ask(false);
+            }}
+          />
+          <LinkText label="Cancelar" press={() => ask(false)} />
+        </Card>
+      )}
+    </Page>
   );
 }
