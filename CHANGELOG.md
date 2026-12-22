@@ -2,6 +2,44 @@
 
 [Voltar ao README](README.md)
 
+[Evolução das telas](#evolução-das-telas) · [Linha do tempo](#linha-do-tempo) · [Próximos marcos](#próximos-marcos-planejados)
+
+## Evolução das telas
+
+Como mudou o registro de um almoço de **R$ 45,00**? Nas duas primeiras versões, o mesmo exemplo mostra o que mudou no formulário e no saldo. Na Fase 4.1, a demonstração já permite acompanhar o impacto dos gastos no orçamento e na projeção do mês.
+
+*Capturas da versão web em formato de celular (390 × 844), com dados fictícios. As duas primeiras etapas foram reproduzidas a partir dos commits originais.*
+
+### [Primeira demonstração](https://github.com/lhrangelis/meubolso-app/tree/primeira-demo) · Valor e descrição
+
+Bastava informar o valor e, se quisesse, dar um nome à despesa. Ao salvar, o saldo mudava na tela inicial. Os lançamentos duravam apenas enquanto a demonstração estava aberta.
+
+<p align="center">
+  <img src="docs/historico/demo-despesa.png" width="38%" alt="Primeiro formulário com o valor de R$ 45,00 e a descrição Almoço" />
+  <img src="docs/historico/demo-inicio.png" width="38%" alt="Primeiro painel com o saldo após registrar o almoço" />
+</p>
+
+### [Finanças](https://github.com/lhrangelis/meubolso-app/tree/identidade-visual) · Despesas por categoria
+
+O formulário ganhou categorias. Ao escolher **Alimentação**, o usuário passou a ver também o tipo de gasto no painel.
+
+<p align="center">
+  <img src="docs/historico/financas-despesa.png" width="38%" alt="Formulário de Finanças com a categoria Alimentação selecionada" />
+  <img src="docs/historico/financas-inicio.png" width="38%" alt="Painel de Finanças com o almoço classificado como Alimentação" />
+</p>
+
+### [MeuBolso · Fase 4.1](https://github.com/lhrangelis/meubolso-app/tree/fase-4.1) · Do saldo ao planejamento
+
+O Início reúne as contas e destaca quanto do limite de Alimentação já foi usado. Em **Saldos**, o gráfico mostra seis meses e a estimativa de fechamento. Em **Planejar**, é possível acompanhar os limites por categoria.
+
+<p align="center">
+  <img src="docs/historico/atual.png" width="31%" alt="Início do MeuBolso com saldo consolidado e 68% do limite de Alimentação utilizado" />
+  <img src="docs/historico/saldos.png" width="31%" alt="Evolução do saldo em seis meses e projeção para o fim de dezembro" />
+  <img src="docs/historico/planejar.png" width="31%" alt="Planejamento com limites e gastos por categoria" />
+</p>
+
+[Comparar o código da primeira demonstração com a Fase 4.1](https://github.com/lhrangelis/meubolso-app/compare/primeira-demo...fase-4.1)
+
 ## Linha do tempo
 
 Em 21 de dezembro de 2026, o MeuBolso evoluiu de um formulário de despesas com saldo em memória para um aplicativo com contas pessoais, planejamento e projeções. A **Fase 4.1 revisada** é o marco atual.
