@@ -79,12 +79,16 @@ function useStore(privateMode: boolean, leave: () => void) {
     setStatus('saving');
     try {
       const revision = await persist(snapshot, next);
-      update({ revision, data: next });
+      update({ ...snapshot, revision, data: next });
       setStatus('ready');
       return true;
     } catch (e) {
       setStatus(
-        e instanceof Error && e.message === 'conflict' ? 'conflict' : 'failed',
+        e instanceof Error && e.message === 'migration'
+          ? 'migration'
+          : e instanceof Error && e.message === 'conflict'
+            ? 'conflict'
+            : 'failed',
       );
       return false;
     } finally {
@@ -97,7 +101,16 @@ function useStore(privateMode: boolean, leave: () => void) {
     data.accounts.find((a) => a.id === id)?.name ?? '';
   return {
     ...data,
-    categoryNames: [...categoryNames, ...data.custom],
+    legacy: snapshot.legacy,
+    revision: snapshot.revision,
+    tags:
+      data.tags ??
+      [...categoryNames, ...data.custom].map(
+        (name): import('../domain/ledger').Tag => ({ name, kind: 'Despesa' }),
+      ),
+    categoryNames: data.tags
+      ?.filter((t) => t.kind === 'Despesa' && !t.archived)
+      .map((t) => t.name) ?? [...categoryNames, ...data.custom],
     retryForm: () => setStatus('ready'),
     set,
     hidden,
@@ -133,6 +146,7 @@ export function LedgerProvider({
   if (
     status !== 'ready' &&
     status !== 'saving' &&
+    status !== 'migration' &&
     status !== 'failed' &&
     status !== 'conflict'
   )
@@ -174,7 +188,9 @@ export function LedgerProvider({
   return (
     <Context.Provider value={{ ...store, locked }}>
       {children}
-      {(status === 'failed' || status === 'conflict') && (
+      {(status === 'migration' ||
+        status === 'failed' ||
+        status === 'conflict') && (
         <View
           style={{
             position: 'absolute',
@@ -186,7 +202,15 @@ export function LedgerProvider({
           }}
         >
           <View style={[s.card, { padding: 20, gap: 15, maxWidth: 440 }]}>
-            {status === 'conflict' ? (
+            {status === 'migration' ? (
+              <>
+                <Text style={s.title}>Atualização do banco necessária</Text>
+                <Text style={s.muted}>
+                  Essa alteração precisa da quarta migração do Supabase. Nada
+                  foi enviado. Você pode testar o recurso na demonstração.
+                </Text>
+              </>
+            ) : status === 'conflict' ? (
               <>
                 <Text style={s.title}>
                   Dados alterados em outro dispositivo

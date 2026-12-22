@@ -121,3 +121,7 @@ O responsável pelo projeto aprovou o reteste geral no Moto G6 Plus com Android 
 2. Validar alterações concorrentes entre aparelhos e recuperação após falha de rede.
 3. Evoluir a integração bancária em ambiente de teste com dados sintéticos. Validar a disponibilidade do acesso pessoal do Meu Pluggy antes de conectar contas reais.
 4. Implementar conciliação e atualização bancária com credenciais mantidas exclusivamente no servidor.
+
+## 22 de dezembro de 2026 · Branch features em revisão local
+
+Contas e categorias personalizáveis, crédito e faturas, séries, arquivos, metas com histórico e análises. Consulte o [registro de execução](EXECUTION_LOG.md) e aplique a quarta migração em desenvolvimento antes do modo pessoal. A Fase 4.1 permanece como referência do último aceite em dispositivo.

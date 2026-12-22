@@ -12,7 +12,14 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { monthName, current, dateText, type Entry } from './domain/ledger';
+import {
+  overdue,
+  localTime,
+  monthName,
+  current,
+  dateText,
+  type Entry,
+} from './domain/ledger';
 import { s, color, Icon, categoryStyle } from './ui';
 import { useLedger, useOptionalLedger } from './state/ledger';
 
@@ -77,6 +84,12 @@ export function Page({
             >
               Não foi possível atualizar. Os dados anteriores continuam
               visíveis. Tente novamente.
+            </Text>
+          )}
+          {ledger?.legacy && (
+            <Text style={s.muted}>
+              Banco na Fase 4.1 · Para salvar os novos recursos, aplique a
+              quarta migração e atualize os dados.
             </Text>
           )}
           {title && (
@@ -155,6 +168,7 @@ export function Choices({
   value: string;
   change: (v: string) => void;
 }) {
+  const { tags } = useLedger();
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
       {items.map((label) => (
@@ -178,20 +192,33 @@ export function Choices({
             borderRadius: 10,
           }}
         >
-          {icons && (
-            <Icon
-              name={categoryStyle(label).name}
-              size={17}
-              tint={color.dark}
-            />
-          )}
+          {icons &&
+            (tags.find((t) => t.name === label)?.icon ? (
+              <Text
+                style={{
+                  color: tags.find((t) => t.name === label)?.tint || color.dark,
+                }}
+              >
+                {tags.find((t) => t.name === label)?.icon}
+              </Text>
+            ) : (
+              <Icon
+                name={categoryStyle(label).name}
+                size={17}
+                tint={tags.find((t) => t.name === label)?.tint || color.dark}
+              />
+            ))}
           <Text
             style={{
+              flexShrink: 1,
               fontSize: 13,
               fontWeight: '600',
               color: value === label ? color.dark : color.soft,
             }}
           >
+            {icons && tags.find((t) => t.name === label)?.parent
+              ? tags.find((t) => t.name === label)?.parent + ' › '
+              : ''}
             {label}
           </Text>
         </Pressable>
@@ -211,7 +238,9 @@ export function AccountPicker({
   exclude?: string;
 }) {
   const { accounts, name } = useLedger();
-  const options = accounts.filter((a) => a.id !== exclude);
+  const options = accounts.filter(
+    (a) => a.id !== exclude && (all || !a.archived || a.id === id),
+  );
   return (
     <Choices
       items={[
@@ -229,7 +258,7 @@ export function Period({
   change,
 }: {
   month: number;
-  future?: boolean;
+  future?: boolean | number;
   change: (n: number) => void;
 }) {
   return (
@@ -244,12 +273,22 @@ export function Period({
             key={dir}
             accessibilityRole="button"
             accessibilityLabel={dir < 0 ? 'Mês anterior' : 'Próximo mês'}
-            disabled={dir > 0 && month >= current() + (future ? 12 : 0)}
+            disabled={
+              dir > 0 &&
+              month >=
+                current() +
+                  (typeof future === 'number' ? future : future ? 12 : 0)
+            }
             onPress={() => change(month + dir)}
             style={{
               padding: 12,
               opacity:
-                dir > 0 && month >= current() + (future ? 12 : 0) ? 0.25 : 1,
+                dir > 0 &&
+                month >=
+                  current() +
+                    (typeof future === 'number' ? future : future ? 12 : 0)
+                  ? 0.25
+                  : 1,
             }}
           >
             <Icon name={dir < 0 ? 'left' : 'right'} size={18} />
@@ -329,7 +368,7 @@ export function List({
   rows: Entry[];
   account?: string;
 }) {
-  const { amount, name } = useLedger();
+  const { tags, amount, name } = useLedger();
   return (
     <View style={[s.card, { paddingHorizontal: 15 }]}>
       {!rows.length && (
@@ -340,6 +379,7 @@ export function List({
       {rows.map((e, i) => {
         const expense = e.kind === 'Despesa',
           transfer = e.kind === 'Transferência';
+        const tag = tags.find((t) => t.name === e.category);
         const icon = expense
           ? categoryStyle(e.category)
           : transfer
@@ -360,15 +400,27 @@ export function List({
             ]}
           >
             <View style={[s.square, { backgroundColor: icon.bg }]}>
-              <Icon name={icon.name} tint={icon.fg} />
+              {!transfer && tag?.icon ? (
+                <Text style={{ color: tag.tint || icon.fg }}>{tag.icon}</Text>
+              ) : (
+                <Icon name={icon.name} tint={tag?.tint || icon.fg} />
+              )}
             </View>
             <View style={{ flex: 1, minWidth: 86, gap: 3 }}>
-              <Text style={[s.body, { fontSize: 15 }]}>{e.title}</Text>
+              <Text style={[s.body, { fontSize: 15 }]}>
+                {e.title} {e.part}
+              </Text>
+              {e.pending && (
+                <Text style={s.muted}>
+                  {overdue(e) ? 'Em atraso' : 'Pendente'}
+                  {e.bill ? ' · Fatura ' + dateText(localTime(e.bill)) : ''}
+                </Text>
+              )}
               <Text style={[s.muted, { fontSize: 12, lineHeight: 17 }]}>
                 {dateText(e.at).slice(0, 5)} ·{' '}
                 {transfer
                   ? name(e.account) + ' → ' + name(e.to)
-                  : (expense ? e.category : e.kind) +
+                  : (expense || e.category !== 'Outros' ? e.category : e.kind) +
                     (account ? '' : ' · ' + name(e.account))}
               </Text>
             </View>
@@ -399,3 +451,43 @@ export const goStatement = (month: number, account = '', category = '') =>
     pathname: '/extrato',
     params: { month: String(month), account, category },
   });
+
+export function Appearance<T extends { icon?: string; tint?: string }>({
+  value,
+  change,
+}: {
+  value: T;
+  change: (v: T) => void;
+}) {
+  return (
+    <View style={{ gap: 10 }}>
+      <Text style={s.label}>Símbolo e cor</Text>
+      <Choices
+        items={['▣', '◆', '★', '●', '▲', '♥', '$']}
+        value={value.icon || '▣'}
+        change={(icon) => change({ ...value, icon })}
+      />
+      <View style={s.row}>
+        {['#145949', '#325BBA', '#B24435', '#8246AE', '#996000'].map((tint) => (
+          <Pressable
+            key={tint}
+            accessibilityLabel={'Cor ' + tint}
+            onPress={() => change({ ...value, tint })}
+            style={{
+              backgroundColor: tint,
+              width: 40,
+              height: 40,
+              borderRadius: 20,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Text style={{ color: 'white' }}>
+              {(value.tint || '#145949') === tint ? '✓' : ''}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}

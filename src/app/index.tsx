@@ -5,6 +5,7 @@ import Svg, { Path } from 'react-native-svg';
 import { s, Brand, color, Icon, Action } from '../ui';
 import { Page, Card, List, LinkText, Bar, goStatement } from '../shared';
 import {
+  threshold,
   budgetPercent,
   current,
   monthName,
@@ -52,7 +53,7 @@ export default function Home() {
   const [reset, ask] = useState(false);
   const month = current(),
     rows = select(entries, month),
-    { income, spent } = totals(rows);
+    { income, spent } = totals(rows.filter((e) => !e.pending || e.card));
   const limits = budgets
     .filter((b) => b.month === month)
     .map((b) => ({
@@ -63,6 +64,25 @@ export default function Home() {
   const top = limits[0];
   return (
     <Page allowRefresh>
+      {!hidden &&
+        limits
+          .filter((b) => threshold(b.used, b.limit))
+          .map((b) => (
+            <Pressable
+              key={b.category}
+              onPress={() => router.push('/planejamento')}
+            >
+              <Text
+                style={[
+                  s.label,
+                  { color: b.used >= b.limit ? color.expense : '#955500' },
+                ]}
+              >
+                {b.category} · atingiu {threshold(b.used, b.limit)}% do
+                orçamento
+              </Text>
+            </Pressable>
+          ))}
       <Brand badge={privateMode ? 'Pessoal' : 'Demonstração'} />
       <View style={[s.card, { padding: 18, gap: 12 }]}>
         <Ribbon />
@@ -88,6 +108,12 @@ export default function Home() {
         >
           {amount(total)}
         </Text>
+        {entries.some((e) => e.pending) && (
+          <Text style={s.muted}>
+            Previsto após todas as pendências ·{' '}
+            {amount(total + totals(entries.filter((e) => e.pending)).result)}
+          </Text>
+        )}
         <View style={[s.spread, s.line, { paddingTop: 12 }]}>
           {['Receitas', 'Despesas'].map((l, i) => (
             <View key={l} style={{ gap: 5 }}>

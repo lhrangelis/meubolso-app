@@ -25,8 +25,11 @@
       "expo-secure-store",
       [
         "expo-local-authentication",
-        { "faceIDPermission": "Use o Face ID para desbloquear suas finanças." }
-      ]
+        {
+          "faceIDPermission": "Use o Face ID para desbloquear suas finanças."
+        }
+      ],
+      "expo-sharing"
     ],
     "scheme": "financasdemo"
   }

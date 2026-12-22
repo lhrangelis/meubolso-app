@@ -1,3 +1,4 @@
+import { Overview } from '../overview';
 import { useState } from 'react';
 import { View, Pressable, Text } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
@@ -57,10 +58,20 @@ function percent(n: number) {
   return (100 * n).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%';
 }
 export default function Dashboard() {
-  const { accounts, entries, hidden, amount } = useLedger();
+  const {
+    accounts,
+    tags,
+    entries: allEntries,
+    revision,
+    hidden,
+    amount,
+  } = useLedger();
   const [month, change] = useState(current());
   const [account, pick] = useState('');
   const [view, tab] = useState('Fluxo');
+  const tint = (name: string) =>
+    tags.find((t) => t.name === name)?.tint || chartColor(name);
+  const entries = allEntries.filter((e) => !e.pending || e.card);
   const data = periodInsights(accounts, entries, month, account);
   const rows = select(entries, month, account);
   const { income, spent, result, count } = totals(rows);
@@ -78,7 +89,11 @@ export default function Dashboard() {
       <Period month={month} change={change} />
       <AccountPicker id={account} change={pick} all />
       {!hidden && (
-        <Choices items={['Fluxo', 'Saldos']} value={view} change={tab} />
+        <Choices
+          items={['Fluxo', 'Saldos', 'Análises']}
+          value={view}
+          change={tab}
+        />
       )}
       {hidden ? (
         <Card>
@@ -87,6 +102,12 @@ export default function Dashboard() {
             Use o olho no Início para exibir as estatísticas.
           </Text>
         </Card>
+      ) : view === 'Análises' ? (
+        <Overview
+          key={[month, account, revision].join('-')}
+          month={month}
+          account={account}
+        />
       ) : view === 'Saldos' ? (
         <Balances key={month + ':' + account} data={data} />
       ) : (
@@ -260,7 +281,7 @@ export default function Dashboard() {
                             r={52}
                             strokeWidth={19}
                             fill="none"
-                            stroke={chartColor(category)}
+                            stroke={tint(category)}
                             strokeDasharray={[
                               Math.max(
                                 0.1,
@@ -299,7 +320,7 @@ export default function Dashboard() {
                     style={[s.spread, s.line, { paddingTop: 12 }]}
                   >
                     <View style={[s.row, { gap: 7 }]}>
-                      <Dot tint={chartColor(g.category)} />
+                      <Dot tint={tint(g.category)} />
                       <Text style={s.label}>{g.category}</Text>
                     </View>
                     <View style={[s.row, { gap: 6 }]}>

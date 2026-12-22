@@ -1,6 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  overview,
+  threshold,
+  suggested,
+  replicate,
+  schedule,
+  parseStatement,
+  invoiceDate,
+  report,
   budgetPercent,
   parseOpening,
   calendarDay,
@@ -248,4 +256,112 @@ test('data de referência limita o histórico e considera a transferência uma v
   assert.equal(dest.history[5].balance, 250);
   assert.equal(dest.estimated, false);
   assert.equal(all.estimated, true);
+});
+
+test('parcelas preservam os centavos e o último dia do mês', () => {
+  const base = {
+    id: 'x',
+    at: new Date(2028, 0, 31).getTime(),
+    cents: 100,
+    kind: 'Despesa',
+    account: '1',
+  };
+  const rows = schedule(base, 'Parcelado', 3);
+  assert.deepEqual(
+    rows.map((e) => e.cents),
+    [34, 33, 33],
+  );
+  assert.deepEqual(
+    rows.map((e) => calendarDay(e.at)),
+    ['2028-01-31', '2028-02-29', '2028-03-31'],
+  );
+  assert.equal(invoiceDate(base.at, { closing: 25, due: 5 }), '2028-03-05');
+  assert.equal(
+    balance(
+      { opening: 50, id: '1' },
+      rows.map((e) => ({ ...e, pending: true })),
+    ),
+    50,
+  );
+});
+test('CSV e OFX aplicam regras e ignoram duplicatas', () => {
+  const tags = [{ name: 'Café', keyword: 'cafe', kind: 'Despesa' }];
+  const csv = 'Data;Descrição;Valor\n01/02/2025;Café;-1,25';
+  const { rows } = parseStatement(csv, '1', [], tags);
+  assert.equal(rows[0].category, 'Café');
+  assert.equal(parseStatement(report(rows), '1', rows, tags).duplicates, 1);
+  assert.equal(
+    parseStatement(
+      '<STMTTRN><DTPOSTED>20250201<TRNAMT>-1.25<NAME>Café</STMTTRN>',
+      '1',
+      rows,
+      tags,
+    ).duplicates,
+    1,
+  );
+});
+
+test('alertas exatos, sugestão e cópia sem sobrescrever limites', () => {
+  assert.deepEqual(
+    [79, 80, 89, 90, 100].map((n) => threshold(n, 100)),
+    [undefined, 80, 80, 90, 100],
+  );
+  assert.equal(
+    suggested({ target: 101, saved: 0, deadline: '2027-02-10' }, 2027 * 12),
+    51,
+  );
+  assert.deepEqual(
+    replicate(
+      [
+        { month: 1, category: 'a' },
+        { month: 2, category: 'a' },
+      ],
+      1,
+    ),
+    [],
+  );
+});
+
+test('projeção e patrimônio descontam fatura apenas uma vez', () => {
+  const now = new Date(2026, 1, 12).getTime();
+  const charge = {
+    id: 'x',
+    at: now,
+    account: '1',
+    card: 'k',
+    kind: 'Despesa',
+    title: 'Loja',
+    cents: 70,
+    pending: true,
+    bill: '2026-03-01',
+  };
+  const summary = overview(
+    [{ id: '1', opening: 100 }],
+    [charge],
+    now,
+    now,
+    '',
+    now,
+  );
+  assert.equal(summary.wealth.at(-1).net, 30);
+  assert.equal(summary.forecast[0].cash, 100);
+  assert.equal(summary.forecast[1].cash, 30);
+});
+
+test('recorrência variável não é fixa, fatura recorrente conta uma vez', () => {
+  const months = [0, 1, 2].flatMap((m) =>
+    ['Mercado', 'Aluguel', 'Plano'].map((title, i) => ({
+      title,
+      kind: 'Despesa',
+      at: new Date(2026, m, 1).getTime(),
+      cents: i === 0 ? (m + 1) * 100 : 500,
+      account: 'a',
+      card: i === 2 ? 'k' : undefined,
+    })),
+  );
+  const day = new Date(2026, 2, 1).getTime();
+  const data = overview([{ id: 'a', opening: 0 }], months, day, day, '', day);
+  assert.equal(data.recurring.length, 3);
+  assert.equal(data.committed, 1000);
+  assert.throws(() => parseStatement('10/10/2026,Café,-15,50', 'a', [], []));
 });

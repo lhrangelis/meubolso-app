@@ -70,3 +70,10 @@ Se o QR Code não funcionar, verifique se os dois dispositivos podem se comunica
 | A aba atual não recarrega ao tocar | Para preservar os filtros, toque em **Atualizar dados** no Início ou puxe a consulta para baixo no celular. O gesto só está disponível na conta pessoal, fora dos formulários de edição. |
 | Dados divergentes entre aparelhos | Use **Atualizar dados** no fim do Início. Se houver conflito, recarregue e confira o extrato antes de repetir a alteração. |
 | Erro ao carregar dados | Verifique conexão e migração. Evite desabilitar as políticas de segurança para corrigir um erro de acesso. |
+
+## Atualização da branch features
+
+1. Use um ambiente de desenvolvimento com backup. Em uma instalação vazia siga primeiro as instruções da Fase 4.1 acima. Se já usa a Fase 4.1, confira se as três migrações anteriores estão presentes.
+2. No SQL Editor do ambiente de teste execute uma vez [20261222042408_evolucao.sql](../supabase/migrations/20261222042408_evolucao.sql). Mantenha financas privado. Atualize todos os clientes antes de gravar. Versões antigas desconhecem pendências e cartões.
+3. Execute `npm.cmd ci` e depois `npm.cmd run preview`. Para celulares, use `npm.cmd start`. Refaça a build de desenvolvimento para incorporar expo-document-picker, expo-file-system e expo-sharing quando o cliente instalado não incluir os módulos. Verifique o retorno do seletor de documentos com o bloqueio biométrico ativo.
+4. Sem a quarta migração o cliente permite consultar a Fase 4.1 e bloqueia gravações que exigem os campos novos. A demonstração continua independente. Não houve implantação remota nesta entrega.

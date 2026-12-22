@@ -86,3 +86,32 @@ A web mantém a sessão em memória. Em dispositivos móveis com biometria cadas
 O [temporizador de inatividade](../src/backend/inactivity.ts) existe apenas enquanto a conta pessoal está desbloqueada. Cada interação renova a contagem. Bloquear ou sair cancela a contagem e invalida os callbacks antigos, inclusive ao trocar para a demonstração.
 
 O ícone de olho reduz a exposição de valores nas telas de consulta. Ele não substitui o bloqueio do dispositivo. O projeto está em validação pessoal, sem sincronização bancária ou armazenamento financeiro offline.
+
+## Evolução local da branch features
+
+A quarta migração estende a leitura e mantém as assinaturas anteriores. As funções usam os privilégios do usuário e o titular da sessão. A nova tabela cards adota RLS e chave composta por titular e id.
+
+| Recurso | Contrato |
+| --- | --- |
+| accounts | institution, modality, icon, tint, archived, synced e history. Cada evento tem at em ISO e status. Origem e eventos são reservados à futura integração. A RPC do app não os altera. |
+| categories | kind, parent, icon, tint, archived e keyword. Um nível de filhos. Nome único por titular e Outros como alternativa para dados antigos. O filtro do pai inclui filhos. Orçamentos medem a categoria exata. |
+| entries | pending, series, part, card, bill, closed e paid. A compra afeta a despesa na data do lançamento. O caixa muda pelo pagamento. |
+| cards | name, brand, account, ceiling em centavos, closing e due de 1 a 31. O cadastro guarda apenas dados de controle manual. |
+| goals | account, deadline, outcome e history. Cada mudança de acumulado gera uma diferença assinada em centavos e uma data civil. A primeira mudança após a migração inicia o histórico. |
+
+### Leitura e escrita
+
+- `financas_snapshot()` acrescenta tags e cards. O cliente carrega o histórico completo.
+- `financas_write(expected, resource, payload, removing)` aceita também tags, cards, invoice e batch. O recurso invoice recebe card, bill e action (close, open ou pay com date). A fatura agrupa compras do cartão com o mesmo vencimento. Um lote recebe uma lista de objetos com resource e row para entries ou budgets. Cada item avança a revisão e uma falha reverte todo o lote.
+- `financas_months(start_day, end_day, source_id)` retorna revision e months com month, income e spent. A conta é opcional. Datas inclusivas. A consulta pode usar o índice de titular e data. O gráfico anual usa a mesma revisão ou calcula com os dados carregados. Os demais indicadores usam o histórico local.
+- As regras de descrição, a geração de séries e o reconhecimento de duplicatas rodam no domínio antes do envio. A palavra-chave mais longa ganha, com normalização de caixa e acentos. A escolha manual prevalece.
+
+### Convenções financeiras
+
+- A referência vale no início do dia. O saldo inclui contas arquivadas. Pendências afetam o previsto. No Início e em Fluxo, despesas de cartão entram por compra e os demais movimentos entram quando efetivados. Extrato, orçamentos e Análises incluem previsões.
+- O limite disponível desconta todas as compras de cartão em aberto. Compras no dia do fechamento entram nesse ciclo. Vencimentos iguais ou anteriores ao dia de fechamento passam ao mês seguinte. O pagamento integral altera a situação das compras e evita criar outra despesa.
+- Recorrências semanais, mensais ou anuais e parcelas geram de 1 a 120 registros. Dia inexistente cai no último dia do mês, preservando a data base das próximas ocorrências. Parcelas distribuem o resto em centavos a partir da primeira. Edição e exclusão afetam uma ocorrência. Datas futuras iniciam pendentes e precisam de confirmação.
+- O arquivo aceito é UTF-8 de até 2 MB e 500 registros. CSV usa data, descrição e valor assinado, com separador ponto e vírgula ou vírgula. OFX usa STMTTRN, DTPOSTED, TRNAMT e MEMO ou NAME. A chave de duplicidade combina conta, data, descrição normalizada, tipo e centavos. Compras idênticas podem exigir inclusão manual. O CSV exportado é um relatório dos filtros ativos. Transferências devem ser lançadas separadamente.
+- Avisos internos indicam o patamar mais alto atingido entre 80%, 90% e 100%. A cópia preserva limites já definidos. O aporte sugerido arredonda para cima o valor restante dividido pelos meses inclusivos até o prazo, com mínimo de um mês. A vinculação é informativa.
+- Em Análises, o intervalo controla o resumo e a data final do histórico patrimonial. A comparação de categorias e o ano usam o seletor mensal. A previsão começa hoje e cobre seis meses, com atrasos no mês atual. Ativos somam saldos positivos. Dívidas somam saldos negativos, faturas e parcelas em aberto, sem duplicar parcelas de cartão. O início de uma série parcelada é estimado pelo mês e número da parcela.
+- Uma despesa recorrente tem série explícita ou descrição presente em pelo menos dois dos seis meses anteriores ao mês final. O comprometimento inclui séries, faturas e despesas repetidas com valores anteriores a até 10% do atual, uma vez por vencimento. Um gasto variável acima do triplo da mediana histórica é destacado a partir de três amostras. Indicadores são estimativas.

@@ -1,7 +1,15 @@
+import { Files } from '../files';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import { normalize, current, select, totals } from '../domain/ledger';
+import {
+  normalize,
+  current,
+  monthOf,
+  dueTime,
+  overdue,
+  totals,
+} from '../domain/ledger';
 import { useLedger } from '../state/ledger';
 import {
   Page,
@@ -19,23 +27,64 @@ export default function Statement() {
     account?: string;
     category?: string;
   }>();
-  const { entries, amount, categoryNames } = useLedger();
+  const { entries, amount, tags, set, hidden } = useLedger();
   const [month, change] = useState(Number(params.month) || current());
   const [account, pick] = useState(params.account || '');
   const [category, choose] = useState(params.category || '');
   const [kind, type] = useState(params.category ? 'Despesa' : 'Todos');
   const [text, search] = useState('');
   const [filters, show] = useState(!!account || !!category);
-  const rows = select(entries, month, account).filter(
-    (e) =>
-      (kind === 'Todos' || e.kind === kind) &&
-      (!category || e.category === category) &&
-      normalize(e.title).includes(normalize(text)),
+  const [batch, toggle] = useState(false),
+    [ids, mark] = useState<string[]>([]);
+  const [status, filter] = useState('Tudo'),
+    [files, expand] = useState(false);
+  const rows = entries
+    .filter(
+      (e) =>
+        monthOf(status === 'Tudo' ? e.at : dueTime(e)) === month &&
+        (!account || e.account === account || e.to === account) &&
+        (status === 'Tudo' ||
+          (status === 'Efetivados'
+            ? !e.pending
+            : status === 'Vencidos'
+              ? overdue(e)
+              : e.pending &&
+                e.kind === (status === 'A pagar' ? 'Despesa' : 'Receita'))),
+    )
+    .filter(
+      (e) =>
+        (kind === 'Todos' || e.kind === kind) &&
+        (!category ||
+          e.category === category ||
+          tags.some((t) => t.name === e.category && t.parent === category)) &&
+        normalize(e.title).includes(normalize(text)),
+    );
+  const chosen = rows.filter(
+    (e) => ids.includes(e.id) && !e.closed && e.kind !== 'Transferência',
   );
   const { income, spent } = totals(rows);
   return (
     <Page allowRefresh title="Extrato" from={account}>
-      <Period month={month} change={change} />
+      <Period
+        future={Math.max(
+          12,
+          ...entries.map((e) => monthOf(dueTime(e)) - current()),
+        )}
+        month={month}
+        change={change}
+      />
+      <Choices
+        items={['Tudo', 'A pagar', 'A receber', 'Vencidos', 'Efetivados']}
+        value={status}
+        change={filter}
+      />
+      {!hidden && (
+        <LinkText
+          label={files ? 'Fechar arquivos' : 'Importar ou exportar'}
+          press={() => expand(!files)}
+        />
+      )}
+      {!hidden && files && <Files rows={rows} />}
       <Input
         label="Buscar por descrição"
         value={text}
@@ -56,6 +105,7 @@ export default function Statement() {
         <LinkText
           label="Limpar"
           press={() => {
+            filter('Tudo');
             search('');
             pick('');
             choose('');
@@ -75,9 +125,15 @@ export default function Statement() {
               choose('');
             }}
           />
-          {kind === 'Despesa' && (
+          {(kind === 'Despesa' || kind === 'Receita') && (
             <Choices
-              items={['Todas', ...categoryNames]}
+              items={[
+                'Todas',
+                ...new Set([
+                  'Outros',
+                  ...tags.filter((t) => t.kind === kind).map((t) => t.name),
+                ]),
+              ]}
               value={category || 'Todas'}
               change={(v) => choose(v === 'Todas' ? '' : v)}
             />
@@ -88,7 +144,82 @@ export default function Statement() {
         <Text style={s.muted}>Receitas {amount(income)}</Text>
         <Text style={s.muted}>Despesas {amount(spent)}</Text>
       </View>
-      <List rows={rows} account={account} />
+      {!hidden && (
+        <LinkText
+          label={batch ? 'Cancelar seleção' : 'Reclassificar em lote'}
+          press={() => {
+            toggle(!batch);
+            mark([]);
+          }}
+        />
+      )}
+      {batch && !hidden ? (
+        <>
+          {chosen.length > 0 && (
+            <>
+              <Text style={s.label}>
+                Aplicar a {chosen.length} selecionados
+              </Text>
+              <Choices
+                items={[
+                  'Outros',
+                  ...tags
+                    .filter(
+                      (t) =>
+                        !t.archived &&
+                        t.name !== 'Outros' &&
+                        t.kind === chosen[0].kind,
+                    )
+                    .map((t) => t.name),
+                ]}
+                value=""
+                change={async (category) => {
+                  if (
+                    await set((d) => ({
+                      ...d,
+                      entries: d.entries.map((e) =>
+                        chosen.includes(e) && e.kind === chosen[0].kind
+                          ? { ...e, category }
+                          : e,
+                      ),
+                    }))
+                  ) {
+                    toggle(false);
+                    mark([]);
+                  }
+                }}
+              />
+            </>
+          )}
+          {rows
+            .filter(
+              (e) =>
+                !e.closed &&
+                e.kind !== 'Transferência' &&
+                (!chosen.length || e.kind === chosen[0].kind),
+            )
+            .map((e) => (
+              <LinkText
+                key={e.id}
+                label={
+                  (ids.includes(e.id) ? '✓ ' : '○ ') +
+                  e.title +
+                  ' · ' +
+                  amount(e.cents)
+                }
+                press={() =>
+                  mark(
+                    ids.includes(e.id)
+                      ? ids.filter((i) => i !== e.id)
+                      : [...ids, e.id],
+                  )
+                }
+              />
+            ))}
+        </>
+      ) : (
+        <List rows={rows} account={account} />
+      )}
     </Page>
   );
 }

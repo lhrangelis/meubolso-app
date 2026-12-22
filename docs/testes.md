@@ -91,3 +91,19 @@ Na prévia web em 360 × 640, o cartão da demonstração apareceu inteiro e foi
 - Sair da conta pessoal, entrar na demonstração, tocar em uma aba e aguardar seis minutos sem recarregar o Expo Go. A demonstração deve permanecer aberta.
 - Com uma digital forte cadastrada, entrar novamente na conta pessoal. Minimizar, retornar e desbloquear. Sem biometria, conferir o aviso de novo login.
 - Na conta pessoal, filtrar o Extrato, repetir a aba e puxar para baixo no topo da tela. Conferir o indicador e os filtros após a atualização. Sem rede, a última consulta deve ficar visível com um aviso. O gesto não se aplica à demonstração ou à edição de formulários.
+
+## Branch features · 22/12/2026
+
+A suíte atual possui 23 testes e aplica quatro migrações. Inclui isolamento entre titulares, arquivamento, exclusão protegida, lotes com reversão, crédito disponível, fechamento e pagamento, histórico de metas, recorrências, centavos, caixa previsto e leitura de arquivos. Exportação concluída em Android, iOS e web.
+
+Na demonstração web, o teste de R$ 100,01 pendentes em duas parcelas produziu R$ 50,01 em dezembro e R$ 50,00 em janeiro. O consolidado permaneceu em R$ 15.231,20. Foram abertos Análises, Planejar e Contas. A heurística de despesas fixas foi refinada após esse teste e passou na suíte automatizada.
+
+### Roteiro adicional para aparelho e Supabase de teste
+
+- [ ] Arquivar uma conta, verificar o histórico no Extrato, reativar e atualizar em outro aparelho.
+- [ ] Criar uma categoria de receita, uma filha e uma regra. Digitar a descrição, trocar manualmente e reclassificar em lote. Tentar excluir a categoria usada.
+- [ ] Cadastrar cartão com limite de R$ 500, comprar R$ 300, verificar R$ 200 disponíveis, fechar, reabrir, fechar e pagar. Conferir o débito único e a recomposição do limite.
+- [ ] Importar um CSV de teste com a linha `15/12/2026;Mercado;-95,10`. Repetir e conferir duplicidade, depois testar OFX, cancelamento do seletor e compartilhamento do CSV filtrado.
+- [ ] Fixar limite de R$ 100 e atingir R$ 80, R$ 90 e R$ 100. Copiar para um mês que já tenha um limite diferente. Ele deve permanecer.
+- [ ] Salvar R$ 150 numa meta e depois R$ 90. O histórico deve mostrar aporte de R$ 150 e resgate de R$ 60. Confirmar saldo bancário inalterado.
+- [ ] Validar período personalizado, troca de conta e privacidade dos gráficos. Repetir com fonte ampliada e biometria ativa.

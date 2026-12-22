@@ -3,6 +3,8 @@ import { calendarDay } from '../domain/ledger';
 import type { Account, Budget, Data, Entry, Goal } from '../domain/ledger';
 
 type Remote = {
+  cards: Data['cards'];
+  tags: Data['tags'];
   custom: string[];
   revision: number;
   accounts: Account[];
@@ -13,7 +15,7 @@ type Remote = {
   })[];
   budgets: (Omit<Budget, 'limit'> & { ceiling: number })[];
 };
-export type Snapshot = { data: Data; revision: number };
+export type Snapshot = { legacy?: boolean; data: Data; revision: number };
 function database() {
   if (!client) throw Error('missing_client');
   return client;
@@ -21,6 +23,7 @@ function database() {
 export async function loadData(): Promise<Snapshot> {
   const { data, error } = await database().rpc('financas_snapshot');
   if (error || !data) throw Error('read');
+  const legacy = !Array.isArray(data.tags) || !Array.isArray(data.cards);
   const { revision, accounts, goals, entries, budgets, custom } =
     data as Remote;
   if (!accounts.length) {
@@ -28,6 +31,7 @@ export async function loadData(): Promise<Snapshot> {
     const initial: Account = { id: '1', name: 'Conta pessoal', opening: 0 };
     const next = await write(0, 'accounts', initial);
     return {
+      legacy,
       revision: next,
       data: {
         custom: [],
@@ -39,8 +43,11 @@ export async function loadData(): Promise<Snapshot> {
     };
   }
   return {
+    legacy,
     revision,
     data: {
+      cards: data.cards,
+      tags: data.tags,
       custom,
       accounts,
       goals,
@@ -55,7 +62,7 @@ export async function loadData(): Promise<Snapshot> {
 }
 async function write(
   expected: number,
-  resource: keyof Data,
+  resource: keyof Data | 'batch' | 'invoice',
   payload: object,
   removing = false,
 ) {
@@ -65,12 +72,84 @@ async function write(
     payload,
     removing,
   });
-  if (error || data !== expected + 1)
+  if (
+    error ||
+    data !== expected + (Array.isArray(payload) ? payload.length : 1)
+  )
     throw Error(error?.message === 'revision_conflict' ? 'conflict' : 'save');
   return data as number;
 }
-// Os formulários substituem um registro por vez e preservam as referências dos demais.
-export async function persist({ revision, data }: Snapshot, next: Data) {
+// Ações compostas são enviadas em uma única transação com controle de revisão.
+export async function persist(
+  { revision, data, legacy }: Snapshot,
+  next: Data,
+) {
+  // A Fase 4.1 aceita campos desconhecidos e os descarta silenciosamente.
+  if (legacy) {
+    const changedEntries = next.entries.filter(
+      (e) => !data.entries.includes(e),
+    );
+    if (
+      next.cards !== data.cards ||
+      next.tags !== data.tags ||
+      changedEntries.length > 1 ||
+      changedEntries.some((e) => e.pending || e.card || e.series) ||
+      next.accounts.some(
+        (a) =>
+          !data.accounts.includes(a) &&
+          (a.archived || a.icon || a.tint || a.institution || a.modality),
+      ) ||
+      next.goals.some(
+        (g) =>
+          !data.goals.includes(g) &&
+          (g.account || g.deadline || g.history?.length || g.outcome),
+      ) ||
+      next.budgets.filter((b) => !data.budgets.includes(b)).length > 1
+    )
+      throw Error('migration');
+  }
+  if (next.cards !== data.cards && next.cards)
+    return write(revision, 'cards', next.cards.at(-1)!);
+  if (next.entries !== data.entries) {
+    const original = new Map(data.entries.map((e) => [e.id, e]));
+    const changed = next.entries.find((e) => {
+      const old = original.get(e.id);
+      return (
+        e.card && old && (!!old.closed !== !!e.closed || old.paid !== e.paid)
+      );
+    });
+    if (changed)
+      return write(revision, 'invoice', {
+        card: changed.card,
+        bill: changed.bill,
+        action: changed.paid ? 'pay' : changed.closed ? 'close' : 'open',
+        date: changed.paid,
+      });
+  }
+  if (next.tags !== data.tags && next.tags) {
+    const previous = data.custom.find((c) => !next.custom.includes(c));
+    const tag = !data.tags
+      ? next.tags.at(-1)
+      : next.tags.find(
+          (t) =>
+            !data.tags?.includes(t) &&
+            (!previous ||
+              t.name === previous ||
+              (!data.custom.includes(t.name) && next.custom.includes(t.name))),
+        );
+    if (previous && !next.custom.some((n) => !data.custom.includes(n)))
+      return write(revision, 'tags', { name: previous }, true);
+    if (!tag) throw Error('invalid_tag');
+    return write(revision, 'tags', {
+      ...tag,
+      previous:
+        previous ??
+        (data.tags?.some((t) => t.name === tag.name) ||
+        !next.custom.includes(tag.name)
+          ? tag.name
+          : null),
+    });
+  }
   if (data.custom !== next.custom) {
     const previous = data.custom.find((c) => !next.custom.includes(c)) ?? null;
     const name = next.custom.find((c) => !data.custom.includes(c));
@@ -109,6 +188,24 @@ export async function persist({ revision, data }: Snapshot, next: Data) {
         true,
       );
   }
+  if (added.length > 1)
+    return write(
+      revision,
+      'batch',
+      added.map((row) => ({
+        resource,
+        row:
+          'at' in row
+            ? {
+                ...row,
+                booked: calendarDay(row.at),
+                destination: row.to ?? null,
+              }
+            : 'limit' in row
+              ? { ...row, ceiling: row.limit }
+              : row,
+      })),
+    );
   if (added.length !== 1) throw Error('invalid_change');
   const row = added[0];
   if ('at' in row) {
@@ -124,5 +221,22 @@ export async function persist({ revision, data }: Snapshot, next: Data) {
     const { limit, ...b } = row;
     return write(revision, resource, { ...b, ceiling: limit });
   }
+  if ('target' in row)
+    return write(revision, resource, {
+      ...row,
+      deadline: row.deadline || null,
+      account: row.account || null,
+    });
   return write(revision, resource, row);
+}
+
+export type Monthly = { month: number; income: number; spent: number };
+export async function monthly(start: number, end: number, account: string) {
+  const { data, error } = await database().rpc('financas_months', {
+    start_day: calendarDay(start),
+    end_day: calendarDay(end),
+    source_id: account || null,
+  });
+  if (error) throw error;
+  return data as { revision: number; months: Monthly[] };
 }

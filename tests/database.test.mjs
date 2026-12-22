@@ -171,6 +171,11 @@ test('PostgreSQL: isolamento por titular, referências, atomicidade e conflitos'
     });
     await write(15, 'accounts', { id: '3', name: 'Vazia', opening: 0 });
     await write(16, 'accounts', { id: '3' }, true);
+    await db.exec('reset role');
+    await db.exec(
+      await readFile('supabase/migrations/20261222042408_evolucao.sql', 'utf8'),
+    );
+    await db.exec('set role authenticated');
     const result = await snapshot();
     assert.equal(result.accounts.length, 2);
     assert.equal(result.accounts[1].opened, dated.opened);
@@ -178,12 +183,159 @@ test('PostgreSQL: isolamento por titular, referências, atomicidade e conflitos'
     assert.equal(result.goals[0].archived, true);
     assert.equal(result.budgets.length, 1);
     assert.equal(result.revision, 17);
+    await write(17, 'accounts', {
+      ...result.accounts[0],
+      archived: true,
+      institution: 'Inter',
+    });
+    assert.equal((await snapshot()).accounts[0].institution, 'Inter');
+    await write(18, 'tags', {
+      name: 'Freela',
+      kind: 'Receita',
+      keyword: 'pix',
+    });
+    await write(19, 'tags', {
+      name: 'Projeto',
+      parent: 'Freela',
+      kind: 'Receita',
+    });
+    await assert.rejects(write(20, 'tags', { name: 'Freela' }, true));
+    await assert.rejects(
+      write(20, 'accounts', { ...result.accounts[1], archived: true }),
+      /last_account/,
+    );
+    const account = result.accounts[1].id;
+    await write(20, 'cards', {
+      id: 'k',
+      name: 'Azul',
+      account,
+      brand: 'Visa',
+      ceiling: 500,
+      closing: 20,
+      due: 5,
+    });
+    const purchase = {
+      id: 'p',
+      title: 'Teste',
+      kind: 'Despesa',
+      category: 'Outros',
+      cents: 300,
+      account,
+      booked: '2030-02-01',
+      pending: true,
+      card: 'k',
+      bill: '2030-03-05',
+    };
+    await assert.rejects(
+      write(
+        21,
+        'batch',
+        [purchase, { ...purchase, id: 'q' }].map((row) => ({
+          resource: 'entries',
+          row,
+        })),
+      ),
+      /invalid_card/,
+    );
+    await write(21, 'entries', purchase);
+    const invoice = { card: 'k', bill: purchase.bill };
+    await write(22, 'invoice', { ...invoice, action: 'close' });
+    await assert.rejects(write(23, 'entries', purchase), /closed_invoice/);
+    await write(23, 'invoice', { ...invoice, action: 'open' });
+    await write(24, 'invoice', { ...invoice, action: 'close' });
+    await write(25, 'invoice', {
+      ...invoice,
+      action: 'pay',
+      date: '2030-03-05',
+    });
+    assert.equal(
+      (await snapshot()).entries.find((e) => e.id === 'p').pending,
+      false,
+    );
+    const goal = {
+      id: '1',
+      name: 'Reserva',
+      account,
+      target: 500,
+      deadline: '2031-01-01',
+    };
+    await write(26, 'goals', { ...goal, saved: 150 });
+    await write(27, 'goals', { ...goal, saved: 90 });
+    assert.deepEqual(
+      (await snapshot()).goals[0].history.map((h) => h.delta),
+      [150, -60],
+    );
+    const income = {
+      account,
+      title: 'Pix',
+      cents: 150,
+      kind: 'Receita',
+      category: 'Projeto',
+      booked: '2030-02-12',
+      pending: true,
+    };
+    await write(
+      28,
+      'batch',
+      ['r1', 'r2'].map((id) => ({
+        resource: 'entries',
+        row: { ...income, id },
+      })),
+    );
+    assert.equal((await snapshot()).revision, 30);
+    await write(30, 'tags', {
+      previous: 'Freela',
+      name: 'Serviços',
+      kind: 'Receita',
+    });
+    assert.equal(
+      (await snapshot()).tags.find((t) => t.name === 'Projeto').parent,
+      'Serviços',
+    );
+    await assert.rejects(write(31, 'tags', { name: 'Projeto' }, true));
+    await assert.rejects(
+      write(31, 'entries', {
+        ...income,
+        id: 'r3',
+        account: result.accounts[0].id,
+      }),
+      /archived_account/,
+    );
+    await write(
+      31,
+      'batch',
+      ['r1', 'r2'].map((id) => ({
+        resource: 'entries',
+        row: { ...income, id, category: 'Serviços' },
+      })),
+    );
+    await write(33, 'tags', { name: 'Projeto' }, true);
+    await write(34, 'tags', {
+      previous: 'Serviços',
+      name: 'Serviços',
+      kind: 'Receita',
+      archived: true,
+    });
+    await assert.rejects(
+      write(35, 'entries', { ...income, id: 'r3', category: 'Serviços' }),
+      /archived_category/,
+    );
+    const annual = async () =>
+      (
+        await db.query(
+          "select public.financas_months('2030-01-01','2030-12-31') as data",
+        )
+      ).rows[0].data.months;
+    assert.equal((await annual())[0].spent, 300);
     await db.exec(`set request.jwt.claim.sub='${b}'`);
     await assert.rejects(
       write(1, 'accounts', { id: '1' }, true),
       /last_account/,
     );
     assert.equal((await snapshot()).accounts.length, 1);
+    assert.deepEqual(await annual(), []);
+    assert.deepEqual((await snapshot()).cards, []);
+    assert.ok(!(await snapshot()).tags.some((t) => t.name === 'Serviços'));
   } finally {
     await db.close();
   }

@@ -14,6 +14,18 @@ Aplicativo de finanças pessoais para acompanhar saldos, registrar despesas e en
 
 As imagens mostram a versão web em largura de celular com dados fictícios. As capturas são anteriores à adoção do nome MeuBolso na interface.
 
+## Novidades locais na branch features
+
+O [registro de execução](EXECUTION_LOG.md) reúne o roteiro de teste e as limitações. A demonstração inclui uma conta com evento de sincronização fictício. Nenhum banco foi conectado.
+
+- **Contas** permite arquivar, personalizar e cadastrar cartões. As faturas podem ser fechadas, reabertas antes do pagamento e baixadas integralmente.
+- **Adicionar** aceita categorias de receita ou despesa, regras por descrição, vencimentos, recorrências e parcelas.
+- **Extrato** reúne pendências, filtros, reclassificação em lote, prévia CSV e OFX e exportação CSV.
+- **Planejar** copia limites, alerta sobre o consumo e registra o histórico e o prazo das metas.
+- **Dashboard → Análises** oferece período personalizado, comparações, patrimônio e previsão de caixa.
+
+Para a conta pessoal, aplique a [quarta migração](supabase/migrations/20261222042408_evolucao.sql) conforme a [configuração](docs/configuracao.md). As capturas e o aceite da Fase 4.1 abaixo correspondem à versão anterior.
+
 ## Referência dos saldos
 
 Em Contas, informe a data e o saldo **no início daquele dia**, antes de qualquer lançamento. O saldo pode ser negativo. Ao atualizar uma conta antiga, escolha uma data igual ou anterior ao primeiro movimento. Instalações existentes precisam da [terceira migração](supabase/migrations/20261221200814_referencia_e_planejamento.sql) antes de usar a Fase 4.1. Consulte a [configuração](docs/configuracao.md) para evitar reaplicar scripts anteriores.
@@ -79,6 +91,6 @@ npm.cmd test
 npx.cmd expo export --platform all
 ```
 
-Os 18 testes cobrem cálculos financeiros, inatividade e persistência em PostgreSQL local em memória. A suíte dispensa credenciais. A exportação verifica os pacotes JavaScript para Android, iOS e web. A instalação e a execução em aparelhos são verificadas separadamente.
+Os 23 testes cobrem cálculos financeiros, inatividade e persistência em PostgreSQL local em memória. A suíte dispensa credenciais. A exportação verifica os pacotes JavaScript para Android, iOS e web. A instalação e a execução em aparelhos são verificadas separadamente.
 
 Projeto de portfólio de [lhrangelis](https://github.com/lhrangelis). Consulte a [licença incluída no projeto](LICENSE).

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Keyboard, Text, View } from 'react-native';
 import {
+  AccountPicker,
   Card,
   Page,
   Choices,
@@ -14,6 +15,14 @@ import {
 import { s, Action, color } from '../ui';
 import { useLedger } from '../state/ledger';
 import {
+  suggested,
+  threshold,
+  replicate,
+  parseDate,
+  dateText,
+  formatDateInput,
+  localTime,
+  calendarDay,
   current,
   decimal,
   parseCents,
@@ -26,8 +35,16 @@ import {
 } from '../domain/ledger';
 
 export default function Planning() {
-  const { entries, goals, budgets, amount, hidden, set, categoryNames } =
-    useLedger();
+  const {
+    accounts,
+    entries,
+    goals,
+    budgets,
+    amount,
+    hidden,
+    set,
+    categoryNames,
+  } = useLedger();
   const [month, change] = useState(current());
   const [mode, tab] = useState('Orçamentos');
   const [archived, showArchive] = useState(false),
@@ -39,6 +56,10 @@ export default function Planning() {
     [saved, progress] = useState(''),
     [id, identify] = useState(''),
     [error, warn] = useState('');
+  const [deadline, due] = useState(''),
+    [account, link] = useState(''),
+    [detail, inspect] = useState('');
+  const copies = replicate(budgets, month);
   const budget = mode === 'Orçamentos';
   const missingName = !budget && !name.trim();
   const items = budgets.filter((b) => b.month === month);
@@ -54,10 +75,17 @@ export default function Planning() {
     ask(false);
     edit(true);
     warn('');
+    due(goal?.deadline ? dateText(localTime(goal.deadline)) : '');
+    link(goal?.account || '');
     identify(goal?.id ?? '');
     label(goal?.name ?? '');
     progress(goal ? decimal(goal.saved) : '0,00');
-    if (budget) choose(c);
+    if (budget)
+      choose(
+        categoryNames.includes(c) || items.some((b) => b.category === c)
+          ? c
+          : categoryNames[0],
+      );
     else limit(goal ? decimal(goal.target) : '');
   }
   async function save() {
@@ -84,7 +112,17 @@ export default function Planning() {
         return warn(
           'Informe o valor acumulado. Se ainda não começou, digite zero.',
         );
+      const at = parseDate(deadline, true);
+      if (deadline && at === null) return warn('Confira a data de conclusão.');
+      const existing = goals.find((g) => g.id === id);
+      const delta = sum - (existing?.saved || 0);
       const goal = {
+        account: account || undefined,
+        deadline: at === null ? undefined : calendarDay(at),
+        history: [
+          ...(existing?.history || []),
+          ...(delta ? [{ day: calendarDay(Date.now()), delta }] : []),
+        ],
         name: name.trim(),
         target,
         saved: sum,
@@ -205,6 +243,25 @@ export default function Planning() {
               }}
             />
           )}
+          {!budget && (
+            <>
+              <Input
+                label="Conclusão prevista (opcional)"
+                value={deadline}
+                change={(v) => due(formatDateInput(v))}
+                placeholder="DD/MM/AAAA"
+              />
+              <Text style={s.label}>Conta vinculada</Text>
+              <AccountPicker id={account} change={link} />
+              <LinkText
+                label={account ? 'Desvincular conta' : 'Sem vínculo'}
+                press={() => link('')}
+              />
+              <Text style={s.muted}>
+                A diferença no acumulado será registrada como aporte ou resgate.
+              </Text>
+            </>
+          )}
           <ErrorText text={error} />
           <Action
             disabled={missingName}
@@ -253,6 +310,24 @@ export default function Planning() {
               press={() => start()}
             />
           )}
+          {budget && !hidden && copies.length > 0 && month < current() + 12 && (
+            <LinkText
+              label={
+                'Copiar limites ausentes para o próximo mês (' +
+                copies.length +
+                ')'
+              }
+              press={async () => {
+                if (
+                  await set((d) => ({
+                    ...d,
+                    budgets: [...d.budgets, ...copies],
+                  }))
+                )
+                  change(month + 1);
+              }}
+            />
+          )}
           {budget
             ? items.map((b) => {
                 const used =
@@ -260,6 +335,18 @@ export default function Planning() {
                 const diff = b.limit - used;
                 return (
                   <Card key={b.category}>
+                    {!hidden && threshold(used, b.limit) && (
+                      <Text
+                        style={[
+                          s.label,
+                          {
+                            color: used >= b.limit ? color.expense : '#955500',
+                          },
+                        ]}
+                      >
+                        Alerta · {threshold(used, b.limit)}% do limite atingido
+                      </Text>
+                    )}
                     <View style={s.spread}>
                       <Text style={s.body}>{b.category}</Text>
                       {!hidden && (
@@ -316,6 +403,40 @@ export default function Planning() {
                 .map((g) => (
                   <Card key={g.id}>
                     <Text style={s.body}>{g.name}</Text>
+                    {g.account && (
+                      <Text style={s.muted}>
+                        {accounts.find((a) => a.id === g.account)?.name}
+                      </Text>
+                    )}
+                    {g.outcome && <Text style={s.label}>{g.outcome}</Text>}
+                    {g.deadline && (
+                      <Text style={s.muted}>
+                        Até {dateText(localTime(g.deadline))}
+                        {!archived
+                          ? ' · ' + amount(suggested(g)) + ' por mês'
+                          : ''}
+                      </Text>
+                    )}
+                    {!hidden && !!g.history?.length && (
+                      <>
+                        <LinkText
+                          label={
+                            detail === g.id
+                              ? 'Ocultar histórico'
+                              : 'Aportes e resgates'
+                          }
+                          press={() => inspect(detail === g.id ? '' : g.id)}
+                        />
+                        {detail === g.id &&
+                          g.history.map((h, i) => (
+                            <Text style={s.muted} key={i}>
+                              {dateText(localTime(h.day))} ·{' '}
+                              {h.delta > 0 ? 'Aporte' : 'Resgate'} ·{' '}
+                              {amount(Math.abs(h.delta))}
+                            </Text>
+                          ))}
+                      </>
+                    )}
                     <View style={s.spread}>
                       <Text style={s.label}>
                         {amount(g.saved)} de {amount(g.target)}
@@ -341,22 +462,40 @@ export default function Planning() {
                           press={() => start(g)}
                         />
                       )}
-                      <LinkText
-                        label={archived ? 'Reativar meta' : 'Arquivar meta'}
-                        press={async () => {
-                          if (
-                            await set((d) => ({
-                              ...d,
-                              goals: d.goals.map((x) =>
-                                x.id === g.id
-                                  ? { ...x, archived: !archived }
-                                  : x,
-                              ),
-                            }))
-                          )
-                            showArchive(false);
-                        }}
-                      />
+                      {!hidden && (
+                        <LinkText
+                          label={
+                            archived
+                              ? 'Reativar meta'
+                              : hidden
+                                ? 'Arquivar meta'
+                                : g.saved >= g.target
+                                  ? 'Concluir e arquivar'
+                                  : 'Cancelar e arquivar'
+                          }
+                          press={async () => {
+                            if (
+                              await set((d) => ({
+                                ...d,
+                                goals: d.goals.map((x) =>
+                                  x.id === g.id
+                                    ? {
+                                        ...x,
+                                        archived: !archived,
+                                        outcome: archived
+                                          ? undefined
+                                          : x.saved >= x.target
+                                            ? 'Concluída'
+                                            : 'Cancelada',
+                                      }
+                                    : x,
+                                ),
+                              }))
+                            )
+                              showArchive(false);
+                          }}
+                        />
+                      )}
                     </View>
                   </Card>
                 ))}

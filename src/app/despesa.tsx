@@ -4,6 +4,9 @@ import { Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useLedger } from '../state/ledger';
 import {
+  available,
+  schedule,
+  automatic,
   dateText,
   formatDateInput,
   beforeOpening,
@@ -25,16 +28,34 @@ import {
 } from '../shared';
 export default function Transaction() {
   const { id, from } = useLocalSearchParams<{ id?: string; from?: string }>();
-  const { accounts, hidden, set, entries, categoryNames } = useLedger(),
+  const {
+      cards = [],
+      accounts: allAccounts,
+      hidden,
+      set,
+      entries,
+      tags,
+    } = useLedger(),
     old = entries.find((e) => e.id === id);
+  const accounts = allAccounts.filter(
+    (a) => !a.archived || old?.account === a.id || old?.to === a.id,
+  );
+  const [draftId] = useState(() => String(Date.now()));
   const [kind, type] = useState<Kind>(old?.kind ?? 'Despesa');
   const [category, choose] = useState<Category>(old?.category ?? 'Outros');
+  const [manual, override] = useState(!!old);
   const [account, pick] = useState(
     old?.account ?? accounts.find((a) => a.id === from)?.id ?? accounts[0].id,
   );
   const [to, dest] = useState(
     old?.to ?? accounts.find((a) => a.id !== account)?.id ?? '',
   );
+  const [credit, cardId] = useState(old?.card || ''),
+    [mode, repeat] = useState('Único'),
+    [times, quantity] = useState('2'),
+    [pending, pend] = useState(!!old?.pending && !old.card);
+  const card =
+    kind === 'Despesa' ? cards.find((c) => c.id === credit) : undefined;
   const [date, day] = useState(() => dateText(old?.at ?? Date.now()));
   const [value, change] = useState(old ? decimal(old.cents) : '');
   const [title, name] = useState(old?.title ?? '');
@@ -44,10 +65,9 @@ export default function Transaction() {
     transfer = kind === 'Transferência';
   async function save() {
     const cents = parseCents(value),
-      at = parseDate(date);
+      at = parseDate(date, true);
     if (!cents) return warn('Digite um valor positivo, como 45,00.');
-    if (at === null)
-      return warn('Informe uma data válida até hoje em DD/MM/AAAA.');
+    if (at === null) return warn('Informe uma data válida em DD/MM/AAAA.');
     if (transfer && (!to || to === account))
       return warn('Cadastre outra conta e selecione um destino diferente.');
     const invalid = beforeOpening(
@@ -62,21 +82,55 @@ export default function Transaction() {
           invalid.name +
           '. Confira a data em Contas.',
       );
+    const count = mode === 'Único' ? 1 : Number(times);
+    if (
+      !Number.isInteger(count) ||
+      count < 1 ||
+      count > 120 ||
+      (mode === 'Parcelado' && cents < count)
+    )
+      return warn('Use até 120 ocorrências com pelo menos um centavo cada.');
+    if (
+      card &&
+      available(
+        card,
+        entries.filter((e) => e.id !== id),
+      ) <
+        cents * (mode === 'Parcelado' ? 1 : count)
+    )
+      return warn('Limite insuficiente.');
+    if (card && card.account !== account)
+      return warn('Confira a conta vinculada.');
     if (saving.current) return;
     saving.current = true;
     const item = {
-      id: old?.id ?? String(Date.now()),
+      id: old?.id ?? draftId,
+      pending,
+      part: old?.part,
+      series: old?.series,
       kind,
       at,
-      category: kind === 'Despesa' ? category : 'Outros',
+      category: transfer ? 'Outros' : category,
       cents,
       account,
       to: transfer ? to : undefined,
       title: title.trim() || kind,
     };
+    const items = schedule(item, mode, count, card);
+    if (
+      card &&
+      items.some((i) =>
+        entries.some(
+          (e) => e.closed && e.card === card.id && e.bill === i.bill,
+        ),
+      )
+    ) {
+      saving.current = false;
+      return warn('A fatura já foi fechada.');
+    }
     const saved = await set((d) => ({
       ...d,
-      entries: [item, ...d.entries.filter((e) => e.id !== id)].sort(
+      entries: [...items, ...d.entries.filter((e) => e.id !== id)].sort(
         (a, b) => b.at - a.at,
       ),
     }));
@@ -91,13 +145,25 @@ export default function Transaction() {
         </Text>
       </Page>
     );
+  if (old?.closed)
+    return (
+      <Page title="Fatura fechada" back>
+        <Text style={s.muted}>
+          Consulte a fatura em Contas. Apenas faturas sem pagamento podem ser
+          reabertas.
+        </Text>
+      </Page>
+    );
   return (
     <Page title={old ? 'Editar lançamento' : 'Adicionar'} back>
       <Choices
         items={['Despesa', 'Receita', 'Transferência']}
         value={kind}
         change={(v) => {
+          cardId('');
           type(v as Kind);
+          override(false);
+          choose(automatic(tags, v as Kind, title));
           warn('');
         }}
       />
@@ -105,18 +171,44 @@ export default function Transaction() {
       <Input
         label="Descrição (opcional)"
         value={title}
-        change={name}
+        change={(v) => {
+          name(v);
+          if (!manual) choose(automatic(tags, kind, v));
+        }}
         placeholder={kind === 'Despesa' ? 'Ex. Almoço' : kind}
       />
       <View style={{ gap: 9 }}>
         <Text style={s.label}>{transfer ? 'Origem' : 'Conta'}</Text>
-        <AccountPicker
-          id={account}
-          change={(v) => {
-            pick(v);
-            if (v === to) dest(account);
-          }}
-        />
+        {kind === 'Despesa' && !!cards.length && (
+          <Choices
+            items={[
+              'Débito',
+              ...cards
+                .filter((c) => accounts.some((a) => a.id === c.account))
+                .map((c) => 'Crédito · ' + c.name),
+            ]}
+            value={card ? 'Crédito · ' + card.name : 'Débito'}
+            change={(v) => {
+              const c = cards.find((k) => 'Crédito · ' + k.name === v);
+              cardId(c?.id || '');
+              if (c) pick(c.account);
+            }}
+          />
+        )}
+        {card ? (
+          <Text style={s.muted}>
+            Pagamento pela conta {accounts.find((a) => a.id === account)?.name}{' '}
+            na baixa da fatura
+          </Text>
+        ) : (
+          <AccountPicker
+            id={account}
+            change={(v) => {
+              pick(v);
+              if (v === to) dest(account);
+            }}
+          />
+        )}
       </View>
       {transfer && (
         <View style={{ gap: 9 }}>
@@ -130,17 +222,34 @@ export default function Transaction() {
           )}
         </View>
       )}
-      {kind === 'Despesa' && (
+      {!transfer && (
         <View style={{ gap: 9 }}>
           <View style={s.spread}>
             <Text style={s.label}>Categoria</Text>
-            <CategoryEditor selected={choose} current={category} />
+            <CategoryEditor
+              kind={kind}
+              selected={(v) => {
+                override(true);
+                choose(v);
+              }}
+              current={category}
+            />
           </View>
           <Choices
             icons
-            items={categoryNames}
+            items={[
+              'Outros',
+              ...tags
+                .filter(
+                  (t) => t.name !== 'Outros' && t.kind === kind && !t.archived,
+                )
+                .map((t) => t.name),
+            ]}
             value={category}
-            change={(v) => choose(v as Category)}
+            change={(v) => {
+              override(true);
+              choose(v);
+            }}
           />
         </View>
       )}
@@ -150,6 +259,39 @@ export default function Transaction() {
         change={(v) => day(formatDateInput(v))}
         placeholder="DD/MM/AAAA"
       />
+      {!card && parseDate(date) !== null ? (
+        <Choices
+          items={['Efetivado', 'Pendente']}
+          value={pending ? 'Pendente' : 'Efetivado'}
+          change={(v) => pend(v === 'Pendente')}
+        />
+      ) : (
+        <Text style={s.muted}>
+          Pendente até a confirmação do pagamento ou recebimento.
+        </Text>
+      )}
+      {!old && (
+        <>
+          <Text style={s.label}>Frequência</Text>
+          <Choices
+            items={['Único', 'Semanal', 'Mensal', 'Anual', 'Parcelado']}
+            value={mode}
+            change={repeat}
+          />
+          {mode !== 'Único' && (
+            <Input
+              number
+              label={
+                mode === 'Parcelado'
+                  ? 'Parcelas do valor total'
+                  : 'Ocorrências com o mesmo valor'
+              }
+              value={times}
+              change={quantity}
+            />
+          )}
+        </>
+      )}
       <ErrorText text={error} />
       <Action
         label={old ? 'Salvar alterações' : 'Salvar ' + kind.toLowerCase()}
