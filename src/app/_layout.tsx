@@ -1,9 +1,9 @@
 import { router, Stack, usePathname } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
+import { ThemeProvider, useTheme } from '../theme';
 import { View, Text, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Access } from '../backend/access';
-import { s, color, Icon } from '../ui';
+import { Icon } from '../ui';
 
 const links = [
   ['/', 'home', 'Início'],
@@ -13,10 +13,18 @@ const links = [
   ['/contas', 'bank', 'Contas'],
 ] as const;
 export default function Layout() {
+  return (
+    <ThemeProvider>
+      <Navigation />
+    </ThemeProvider>
+  );
+}
+function Navigation() {
+  const { s, color } = useTheme();
+
   const path = usePathname();
   return (
     <Access>
-      <StatusBar style="dark" />
       <View style={s.page}>
         <Stack
           screenOptions={{
@@ -28,7 +36,7 @@ export default function Layout() {
         {path !== '/despesa' && (
           <SafeAreaView
             edges={['bottom', 'left', 'right']}
-            style={[s.line, { backgroundColor: 'white' }]}
+            style={[s.line, { backgroundColor: color.paper }]}
           >
             <View
               style={{

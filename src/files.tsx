@@ -12,8 +12,11 @@ import {
   type Entry,
 } from './domain/ledger';
 import { LinkText, Card, AccountPicker } from './shared';
-import { s, Action } from './ui';
+import { useTheme } from './theme';
+import { Action } from './ui';
 export function Files({ rows }: { rows: Entry[] }) {
+  const { s } = useTheme();
+
   const { entries, accounts, tags, set, amount } = useLedger();
   const [account, pick] = useState(''),
     [preview, show] = useState<ReturnType<typeof parseStatement>>(),

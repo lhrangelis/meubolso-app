@@ -20,8 +20,11 @@ import {
   List,
   LinkText,
 } from '../shared';
-import { s } from '../ui';
+import { useTheme } from '../theme';
+
 export default function Statement() {
+  const { s } = useTheme();
+
   const params = useLocalSearchParams<{
     month?: string;
     account?: string;

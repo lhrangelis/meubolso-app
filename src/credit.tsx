@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Text, View } from 'react-native';
-import { Action, s } from './ui';
+import { useTheme } from './theme';
+import { Action } from './ui';
 import { Card, AccountPicker, LinkText, Input, ErrorText } from './shared';
 import {
   available,
@@ -11,6 +12,8 @@ import {
 } from './domain/ledger';
 import { useLedger } from './state/ledger';
 export function CreditPanel() {
+  const { s } = useTheme();
+
   const { cards = [], accounts, entries, set, amount } = useLedger();
   const [open, show] = useState(false),
     [name, label] = useState(''),

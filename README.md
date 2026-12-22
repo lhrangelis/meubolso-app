@@ -14,6 +14,10 @@ Aplicativo de finanças pessoais para acompanhar saldos, registrar despesas e en
 
 As imagens mostram a versão web em largura de celular com dados fictícios. As capturas são anteriores à adoção do nome MeuBolso na interface.
 
+## Modo escuro
+
+Toque na lua ao lado da marca na tela de acesso ou no Início. Toque no sol para voltar ao tema claro. A preferência vale para o navegador ou aparelho, incluindo a demonstração. O primeiro acesso usa o tema claro.
+
 ## Novidades locais na branch features
 
 O [registro de execução](EXECUTION_LOG.md) reúne o roteiro de teste e as limitações. A demonstração inclui uma conta com evento de sincronização fictício. Nenhum banco foi conectado.
@@ -91,6 +95,6 @@ npm.cmd test
 npx.cmd expo export --platform all
 ```
 
-Os 23 testes cobrem cálculos financeiros, inatividade e persistência em PostgreSQL local em memória. A suíte dispensa credenciais. A exportação verifica os pacotes JavaScript para Android, iOS e web. A instalação e a execução em aparelhos são verificadas separadamente.
+Os 28 testes cobrem cálculos financeiros, inatividade e persistência em PostgreSQL local em memória. A suíte dispensa credenciais. A exportação verifica os pacotes JavaScript para Android, iOS e web. A instalação e a execução em aparelhos são verificadas separadamente.
 
 Projeto de portfólio de [lhrangelis](https://github.com/lhrangelis). Consulte a [licença incluída no projeto](LICENSE).

@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { router } from 'expo-router';
 import Svg, { Path } from 'react-native-svg';
-import { s, Brand, color, Icon, Action } from '../ui';
+import { useTheme } from '../theme';
+import { Brand, Icon, Action } from '../ui';
 import { Page, Card, List, LinkText, Bar, goStatement } from '../shared';
 import {
   threshold,
@@ -15,6 +16,8 @@ import {
 } from '../domain/ledger';
 import { useLedger } from '../state/ledger';
 function Ribbon() {
+  const { color } = useTheme();
+
   return (
     <Svg
       width={145}
@@ -27,7 +30,7 @@ function Ribbon() {
           key={i}
           d={`M${5 + i * 5} -4 C 135 35, ${38 + i * 4} ${72 + i}, 150 ${84 + i * 2}`}
           fill="none"
-          stroke="#91DDC8"
+          stroke={color.ribbon}
           strokeOpacity={0.56}
           strokeWidth={1.25}
         />
@@ -37,6 +40,8 @@ function Ribbon() {
 }
 
 export default function Home() {
+  const { s, color } = useTheme();
+
   const {
     entries,
     hidden,
@@ -75,7 +80,7 @@ export default function Home() {
               <Text
                 style={[
                   s.label,
-                  { color: b.used >= b.limit ? color.expense : '#955500' },
+                  { color: b.used >= b.limit ? color.expense : color.warning },
                 ]}
               >
                 {b.category} · atingiu {threshold(b.used, b.limit)}% do

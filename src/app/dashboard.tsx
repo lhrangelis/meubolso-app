@@ -2,7 +2,8 @@ import { Overview } from '../overview';
 import { useState } from 'react';
 import { View, Pressable, Text } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
-import { s, color, Icon } from '../ui';
+import { useTheme } from '../theme';
+import { Icon } from '../ui';
 import { Comparison, Balances } from '../insights';
 import {
   Choices,
@@ -46,7 +47,7 @@ function chartColor(category: string) {
       shades.length
   ];
 }
-const coral = '#D96760';
+
 function Dot({ tint }: { tint: string }) {
   return (
     <View
@@ -58,6 +59,8 @@ function percent(n: number) {
   return (100 * n).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%';
 }
 export default function Dashboard() {
+  const { s, color, accent } = useTheme();
+
   const {
     accounts,
     tags,
@@ -70,7 +73,7 @@ export default function Dashboard() {
   const [account, pick] = useState('');
   const [view, tab] = useState('Fluxo');
   const tint = (name: string) =>
-    tags.find((t) => t.name === name)?.tint || chartColor(name);
+    accent(tags.find((t) => t.name === name)?.tint || chartColor(name));
   const entries = allEntries.filter((e) => !e.pending || e.card);
   const data = periodInsights(accounts, entries, month, account);
   const rows = select(entries, month, account);
@@ -137,7 +140,7 @@ export default function Dashboard() {
               {['Receitas', 'Despesas'].map((label, i) => (
                 <View key={label} style={{ gap: 6 }}>
                   <View style={[s.row, { gap: 6 }]}>
-                    <Dot tint={i ? coral : color.brand} />
+                    <Dot tint={i ? color.coral : color.brand} />
                     <Text style={s.muted}>{label}</Text>
                   </View>
                   <Text style={s.amount}>{amount(i ? spent : income)}</Text>
@@ -214,7 +217,7 @@ export default function Dashboard() {
                         style={{
                           height: n ? Math.max((n / max) * 117, 2) : 0,
                           width: 12,
-                          backgroundColor: i ? coral : color.brand,
+                          backgroundColor: i ? color.coral : color.brand,
                           borderTopLeftRadius: 4,
                           borderTopRightRadius: 4,
                         }}

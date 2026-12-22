@@ -107,3 +107,10 @@ Na demonstração web, o teste de R$ 100,01 pendentes em duas parcelas produziu 
 - [ ] Fixar limite de R$ 100 e atingir R$ 80, R$ 90 e R$ 100. Copiar para um mês que já tenha um limite diferente. Ele deve permanecer.
 - [ ] Salvar R$ 150 numa meta e depois R$ 90. O histórico deve mostrar aporte de R$ 150 e resgate de R$ 60. Confirmar saldo bancário inalterado.
 - [ ] Validar período personalizado, troca de conta e privacidade dos gráficos. Repetir com fonte ampliada e biometria ativa.
+
+## Tema claro e escuro · 22/12/2026
+
+- 28 testes aprovados, incluindo os 23 anteriores e cinco em [theme.test.mjs](../tests/theme.test.mjs). A suíte verifica a preferência padrão, contraste das combinações de texto e cores personalizadas em ambas as paletas.
+- TypeScript e ESLint passaram. Expo Doctor aprovou 20 verificações. A checagem de versões e a exportação Android, iOS e web passaram.
+- Na web em 360 × 640 e 320 × 568, foram conferidos os temas, a persistência após recarga, o formulário de acesso, validação de e-mail, cadastro e recuperação sem envio, privacidade de saldos, navegação, modal de categorias, busca no Extrato, Dashboard, Planejar e Contas. Uma despesa fictícia de R$ 45,00 reduziu o consolidado de R$ 15.231,20 para R$ 15.186,20. A troca de tema preservou o valor e a categoria.
+- [ ] Validar em Android e iOS o reinício a frio, teclado, barra de status, fonte ampliada, acessibilidade, login pessoal, bloqueio biométrico e retorno do seletor de arquivos. A validação de banco desta rodada foi local com PGlite.

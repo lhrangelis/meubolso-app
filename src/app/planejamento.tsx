@@ -12,7 +12,8 @@ import {
   LinkText,
   goStatement,
 } from '../shared';
-import { s, Action, color } from '../ui';
+import { useTheme } from '../theme';
+import { Action } from '../ui';
 import { useLedger } from '../state/ledger';
 import {
   suggested,
@@ -35,6 +36,8 @@ import {
 } from '../domain/ledger';
 
 export default function Planning() {
+  const { s, color } = useTheme();
+
   const {
     accounts,
     entries,
@@ -340,7 +343,8 @@ export default function Planning() {
                         style={[
                           s.label,
                           {
-                            color: used >= b.limit ? color.expense : '#955500',
+                            color:
+                              used >= b.limit ? color.expense : color.warning,
                           },
                         ]}
                       >

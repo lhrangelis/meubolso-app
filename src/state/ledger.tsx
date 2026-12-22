@@ -17,7 +17,7 @@ import {
   type Data,
 } from '../domain/ledger';
 import { loadData, persist, type Snapshot } from '../backend/storage';
-import { s, color } from '../ui';
+import { useTheme } from '../theme';
 
 function useStore(privateMode: boolean, leave: () => void) {
   const [snapshot, update] = useState<Snapshot>(() => ({
@@ -140,6 +140,8 @@ export function LedgerProvider({
   privateMode: boolean;
   leave: () => void;
 }) {
+  const { s, color } = useTheme();
+
   const store = useStore(privateMode, leave);
   const { status } = store;
   const busy = status === 'loading' || status === 'saving';
@@ -175,7 +177,7 @@ export function LedgerProvider({
                 style={s.action}
                 onPress={store.refresh}
               >
-                <Text style={{ color: 'white' }}>Recarregar</Text>
+                <Text style={{ color: color.onBrand }}>Recarregar</Text>
               </Pressable>
               <Pressable accessibilityRole="button" onPress={leave}>
                 <Text style={s.body}>Sair da conta</Text>
@@ -195,7 +197,7 @@ export function LedgerProvider({
           style={{
             position: 'absolute',
             inset: 0,
-            backgroundColor: '#17212B88',
+            backgroundColor: color.overlay,
             justifyContent: 'center',
             alignItems: 'center',
             padding: 18,
@@ -236,7 +238,7 @@ export function LedgerProvider({
               style={s.action}
               onPress={store.retryForm}
             >
-              <Text style={{ color: 'white' }}>Voltar ao formulário</Text>
+              <Text style={{ color: color.onBrand }}>Voltar ao formulário</Text>
             </Pressable>
             <Pressable accessibilityRole="button" onPress={store.refresh}>
               <Text style={s.body}>Descartar e recarregar</Text>
@@ -251,7 +253,7 @@ export function LedgerProvider({
             inset: 0,
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: '#FFFFFFBA',
+            backgroundColor: color.veil,
           }}
         >
           <Text style={[s.badge, { color: color.dark }]}>Salvando…</Text>

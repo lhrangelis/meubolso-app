@@ -13,7 +13,8 @@ import {
   monthName,
 } from './domain/ledger';
 import { Input, Card, Bar, LinkText } from './shared';
-import { s, color } from './ui';
+import { useTheme } from './theme';
+
 import { useLedger } from './state/ledger';
 const short = (month: number) =>
   monthName(month).slice(0, 3) + ' ' + Math.floor(month / 12);
@@ -24,6 +25,8 @@ export function Overview({
   month: number;
   account: string;
 }) {
+  const { s, color } = useTheme();
+
   const { accounts, entries, amount, privateMode, revision } = useLedger();
   const year = Math.floor(month / 12) * 12;
   const [from, start] = useState(dateText(monthDate(month).getTime())),

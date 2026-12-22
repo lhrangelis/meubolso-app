@@ -1,22 +1,11 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import type { Category } from './domain/ledger';
 
-export const color = {
-  canvas: '#F7F8FA',
-  paper: '#FFFFFF',
-  ink: '#17212B',
-  soft: '#596779',
-  brand: '#087F68',
-  dark: '#056551',
-  mint: '#E0F4EC',
-  line: '#E3E8EB',
-  expense: '#C24141',
-  income: '#16803C',
-  paleRed: '#FDEDED',
-};
-
+import { useTheme } from './theme';
 const paths = {
+  moon: 'M20.5 14.3A9 9 0 0 1 9.7 3.5a9 9 0 1 0 10.8 10.8Z',
+  sun: 'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 1v2m0 18v2M1 12h2m18 0h2M4.2 4.2l1.5 1.5m12.6 12.6 1.5 1.5M4.2 19.8l1.5-1.5M18.3 5.7l1.5-1.5',
   home: 'M3 10L12 3L21 10V21H15V14H9V21H3Z',
   list: 'M8 5H21M8 12H21M8 19H21M3 5h.2M3 12h.2M3 19h.2',
   chart: 'M4 20V10H8V20ZM10 20V4H14V20ZM16 20V13H20V20Z',
@@ -43,19 +32,21 @@ const paths = {
 };
 export function Icon({
   name,
-  tint = color.ink,
+  tint,
   size = 21,
 }: {
   name: keyof typeof paths;
   tint?: string;
   size?: number;
 }) {
+  const { color } = useTheme();
+
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Path
         d={paths[name]}
         fill="none"
-        stroke={tint}
+        stroke={tint ?? color.ink}
         strokeWidth={1.9}
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -64,8 +55,18 @@ export function Icon({
   );
 }
 export function Brand({ badge = 'Demonstração' }: { badge?: string }) {
+  const { s, color, mode, toggle } = useTheme();
+  const { width, fontScale } = useWindowDimensions();
+  const compact = width / fontScale < 370;
+  const status =
+    compact && badge === 'Demonstração'
+      ? 'Demo'
+      : compact && badge === 'Acesso pessoal'
+        ? 'Acesso'
+        : badge;
+
   return (
-    <View style={s.spread}>
+    <View style={[s.spread, { flexWrap: fontScale > 1.2 ? 'wrap' : 'nowrap' }]}>
       <View style={[s.row, { gap: 9 }]}>
         <Svg width={34} height={34} viewBox="0 0 34 34">
           <Path
@@ -74,13 +75,47 @@ export function Brand({ badge = 'Demonstração' }: { badge?: string }) {
           />
           <Path fill="#56C6A3" d="M2 32L17 27V34H2Z" />
         </Svg>
-        <Text style={[s.title, { fontSize: 24 }]}>MeuBolso</Text>
+        <Text style={[s.title, { fontSize: compact ? 21 : 24 }]}>MeuBolso</Text>
       </View>
-      <Text style={s.badge}>{badge}</Text>
+      <View style={[s.row, { gap: 8, flexShrink: 1 }]}>
+        <Text
+          accessibilityLabel={badge}
+          style={[
+            s.badge,
+            { flexShrink: 1, textAlign: 'center', paddingHorizontal: 7 },
+          ]}
+        >
+          {status}
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            mode === 'dark' ? 'Ativar modo claro' : 'Ativar modo escuro'
+          }
+          onPress={toggle}
+          style={({ pressed }) => [
+            s.square,
+            {
+              borderRadius: 22,
+              backgroundColor: pressed ? color.mint : color.paper,
+              borderColor: color.line,
+              borderWidth: 1,
+              width: 44,
+              height: 44,
+            },
+          ]}
+        >
+          <Icon
+            name={mode === 'dark' ? 'sun' : 'moon'}
+            tint={color.dark}
+            size={21}
+          />
+        </Pressable>
+      </View>
     </View>
   );
 }
-export const categories: Record<
+const categories: Record<
   Category,
   { name: keyof typeof paths; bg: string; fg: string }
 > = {
@@ -89,9 +124,28 @@ export const categories: Record<
   Compras: { name: 'bag', bg: '#F1EAFB', fg: '#795299' },
   Moradia: { name: 'home', bg: '#DEF4EE', fg: '#087F68' },
   Lazer: { name: 'star', bg: '#FFF1DC', fg: '#95611A' },
-  Outros: { name: 'other', bg: '#EDF0F4', fg: color.soft },
+  Outros: { name: 'other', bg: '#EDF0F4', fg: '#596779' },
 };
-export function categoryStyle(name: string) {
+export function categoryStyle(
+  name: string,
+  color: ReturnType<typeof useTheme>['color'],
+  mode: 'light' | 'dark',
+) {
+  if (mode === 'dark') {
+    const data = Object.hasOwn(categories, name)
+      ? categories[name]
+      : categories.Outros;
+    const shades: Record<string, [string, string]> = {
+      food: ['#412F23', '#FFB982'],
+      bus: ['#213651', '#9EC1FF'],
+      bag: ['#392D4F', '#D9B3FF'],
+      star: ['#43351F', '#FFD080'],
+      home: [color.mint, color.dark],
+      other: [color.line, color.soft],
+    };
+    const [bg, fg] = shades[data.name];
+    return { name: data.name, bg, fg };
+  }
   return Object.hasOwn(categories, name)
     ? categories[name]
     : { name: 'other' as const, bg: color.mint, fg: color.dark };
@@ -107,6 +161,8 @@ export function Action({
   plus?: boolean;
   disabled?: boolean;
 }) {
+  const { s, color } = useTheme();
+
   return (
     <Pressable
       accessibilityRole="button"
@@ -119,96 +175,10 @@ export function Action({
         pressed && { backgroundColor: color.dark },
       ]}
     >
-      <Icon name={plus ? 'plus' : 'check'} tint="white" />
-      <Text style={[s.body, { color: 'white', fontWeight: '700' }]}>
+      <Icon name={plus ? 'plus' : 'check'} tint={color.onBrand} />
+      <Text style={[s.body, { color: color.onBrand, fontWeight: '700' }]}>
         {label}
       </Text>
     </Pressable>
   );
 }
-export const s = StyleSheet.create({
-  page: { flex: 1, backgroundColor: color.canvas },
-  wrap: {
-    width: '100%',
-    maxWidth: 580,
-    alignSelf: 'center',
-    paddingHorizontal: 20,
-    paddingTop: 24,
-    paddingBottom: 36,
-    gap: 20,
-  },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  spread: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-    flexWrap: 'wrap',
-  },
-  title: {
-    fontSize: 21,
-    fontWeight: '700',
-    letterSpacing: -0.65,
-    color: color.ink,
-  },
-  body: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: color.ink,
-    letterSpacing: -0.2,
-  },
-  muted: { fontSize: 14, color: color.soft, lineHeight: 20 },
-  badge: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: color.dark,
-    backgroundColor: color.mint,
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    overflow: 'hidden',
-  },
-  card: {
-    backgroundColor: color.paper,
-    borderRadius: 16,
-    borderColor: color.line,
-    borderWidth: 1,
-    overflow: 'hidden',
-  },
-  square: {
-    height: 42,
-    width: 42,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: color.mint,
-  },
-  amount: {
-    fontVariant: ['tabular-nums'],
-    fontWeight: '700',
-    letterSpacing: -0.4,
-    color: color.ink,
-    fontSize: 16,
-  },
-  action: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexDirection: 'row',
-    gap: 8,
-    minHeight: 54,
-    padding: 14,
-    backgroundColor: color.brand,
-    borderRadius: 12,
-  },
-  field: {
-    backgroundColor: color.paper,
-    color: color.ink,
-    padding: 16,
-    fontSize: 16,
-    borderRadius: 12,
-    borderColor: '#CDD5DB',
-    borderWidth: 1,
-  },
-  line: { borderTopWidth: 1, borderColor: color.line },
-  label: { fontSize: 14, fontWeight: '600', color: color.ink },
-});

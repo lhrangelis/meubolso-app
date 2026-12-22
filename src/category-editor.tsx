@@ -9,7 +9,8 @@ import {
 } from 'react-native';
 import { type Tag, type Kind, normalize, withCategory } from './domain/ledger';
 import { useLedger } from './state/ledger';
-import { Action, s, color } from './ui';
+import { useTheme } from './theme';
+import { Action } from './ui';
 import { Appearance, Choices, Input, LinkText, ErrorText } from './shared';
 
 export function CategoryEditor({
@@ -21,6 +22,8 @@ export function CategoryEditor({
   current: string;
   selected: (v: string) => void;
 }) {
+  const { s, color } = useTheme();
+
   const { custom, tags, entries, budgets, set, status, locked } = useLedger();
   const [opened, open] = useState(false);
   const [previous, rename] = useState<string>();
@@ -89,7 +92,7 @@ export function CategoryEditor({
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={{
             flex: 1,
-            backgroundColor: '#17212B66',
+            backgroundColor: color.overlay,
             alignItems: 'center',
             justifyContent: 'center',
             padding: 18,

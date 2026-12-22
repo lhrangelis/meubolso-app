@@ -16,7 +16,8 @@ import {
   type Kind,
   type Category,
 } from '../domain/ledger';
-import { s, Action } from '../ui';
+import { useTheme } from '../theme';
+import { Action } from '../ui';
 import {
   Page,
   AccountPicker,
@@ -27,6 +28,8 @@ import {
   closePage,
 } from '../shared';
 export default function Transaction() {
+  const { s } = useTheme();
+
   const { id, from } = useLocalSearchParams<{ id?: string; from?: string }>();
   const {
       cards = [],

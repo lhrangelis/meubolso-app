@@ -20,7 +20,8 @@ import {
   dateText,
   type Entry,
 } from './domain/ledger';
-import { s, color, Icon, categoryStyle } from './ui';
+import { useTheme } from './theme';
+import { Icon, categoryStyle } from './ui';
 import { useLedger, useOptionalLedger } from './state/ledger';
 
 export function Page({
@@ -38,6 +39,8 @@ export function Page({
   accessPage?: boolean;
   from?: string;
 }) {
+  const { s, color } = useTheme();
+
   const ledger = useOptionalLedger();
   const refreshable = allowRefresh && ledger?.privateMode && !ledger.locked;
   return (
@@ -119,7 +122,7 @@ export function Page({
                     })
                   }
                 >
-                  <Icon name="plus" tint="white" />
+                  <Icon name="plus" tint={color.onBrand} />
                 </Pressable>
               )}
             </View>
@@ -133,6 +136,8 @@ export function Page({
 export const closePage = () =>
   router.canGoBack() ? router.back() : router.replace('/');
 export function Card({ children }: { children: ReactNode }) {
+  const { s } = useTheme();
+
   return <View style={[s.card, { padding: 17, gap: 14 }]}>{children}</View>;
 }
 export function LinkText({
@@ -144,6 +149,8 @@ export function LinkText({
   press: () => void;
   danger?: boolean;
 }) {
+  const { s, color } = useTheme();
+
   return (
     <Pressable
       accessibilityRole="button"
@@ -168,6 +175,8 @@ export function Choices({
   value: string;
   change: (v: string) => void;
 }) {
+  const { color, accent, mode } = useTheme();
+
   const { tags } = useLedger();
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
@@ -186,7 +195,7 @@ export function Choices({
               : {}),
             borderWidth: 1,
             borderColor: value === label ? color.brand : color.line,
-            backgroundColor: value === label ? color.mint : 'white',
+            backgroundColor: value === label ? color.mint : color.paper,
             paddingHorizontal: 11,
             paddingVertical: 11,
             borderRadius: 10,
@@ -196,16 +205,21 @@ export function Choices({
             (tags.find((t) => t.name === label)?.icon ? (
               <Text
                 style={{
-                  color: tags.find((t) => t.name === label)?.tint || color.dark,
+                  color:
+                    accent(tags.find((t) => t.name === label)?.tint || '') ||
+                    color.dark,
                 }}
               >
                 {tags.find((t) => t.name === label)?.icon}
               </Text>
             ) : (
               <Icon
-                name={categoryStyle(label).name}
+                name={categoryStyle(label, color, mode).name}
                 size={17}
-                tint={tags.find((t) => t.name === label)?.tint || color.dark}
+                tint={
+                  accent(tags.find((t) => t.name === label)?.tint || '') ||
+                  color.dark
+                }
               />
             ))}
           <Text
@@ -261,6 +275,8 @@ export function Period({
   future?: boolean | number;
   change: (n: number) => void;
 }) {
+  const { s } = useTheme();
+
   return (
     <View style={[s.spread, s.card, { paddingHorizontal: 4 }]}>
       {([-1, 0, 1] as const).map((dir) =>
@@ -311,10 +327,14 @@ export function Input({
   placeholder?: string;
   number?: boolean;
 }) {
+  const { s, color, mode } = useTheme();
+
   return (
     <View style={{ gap: 8 }}>
       <Text style={s.label}>{label}</Text>
       <TextInput
+        keyboardAppearance={mode}
+        selectionColor={color.brand}
         accessibilityLabel={label}
         value={value}
         onChangeText={change}
@@ -328,24 +348,22 @@ export function Input({
   );
 }
 export function ErrorText({ text }: { text: string }) {
+  const { color } = useTheme();
+
   return text ? (
     <Text accessibilityRole="alert" style={{ color: color.expense }}>
       {text}
     </Text>
   ) : null;
 }
-export function Bar({
-  ratio,
-  tint = color.brand,
-}: {
-  ratio: number;
-  tint?: string;
-}) {
+export function Bar({ ratio, tint }: { ratio: number; tint?: string }) {
+  const { color } = useTheme();
+
   return (
     <View
       style={{
         height: 9,
-        backgroundColor: '#EDF0F3',
+        backgroundColor: color.track,
         borderRadius: 5,
         overflow: 'hidden',
       }}
@@ -355,7 +373,7 @@ export function Bar({
           height: 9,
           borderRadius: 5,
           width: (Math.max(0, Math.min(1, ratio)) * 100 + '%') as `${number}%`,
-          backgroundColor: tint,
+          backgroundColor: tint ?? color.brand,
         }}
       />
     </View>
@@ -368,6 +386,8 @@ export function List({
   rows: Entry[];
   account?: string;
 }) {
+  const { s, color, accent, mode } = useTheme();
+
   const { tags, amount, name } = useLedger();
   return (
     <View style={[s.card, { paddingHorizontal: 15 }]}>
@@ -381,9 +401,12 @@ export function List({
           transfer = e.kind === 'Transferência';
         const tag = tags.find((t) => t.name === e.category);
         const icon = expense
-          ? categoryStyle(e.category)
+          ? categoryStyle(e.category, color, mode)
           : transfer
-            ? { name: 'swap' as const, fg: '#3559A4', bg: '#E8EFFF' }
+            ? {
+                ...categoryStyle('Transporte', color, mode),
+                name: 'swap' as const,
+              }
             : { name: 'in' as const, fg: color.dark, bg: color.mint };
         const sign = expense || (transfer && e.account === account) ? -1 : 1;
         return (
@@ -401,9 +424,14 @@ export function List({
           >
             <View style={[s.square, { backgroundColor: icon.bg }]}>
               {!transfer && tag?.icon ? (
-                <Text style={{ color: tag.tint || icon.fg }}>{tag.icon}</Text>
+                <Text style={{ color: tag.tint ? accent(tag.tint) : icon.fg }}>
+                  {tag.icon}
+                </Text>
               ) : (
-                <Icon name={icon.name} tint={tag?.tint || icon.fg} />
+                <Icon
+                  name={icon.name}
+                  tint={tag?.tint ? accent(tag.tint) : icon.fg}
+                />
               )}
             </View>
             <View style={{ flex: 1, minWidth: 86, gap: 3 }}>
@@ -459,6 +487,8 @@ export function Appearance<T extends { icon?: string; tint?: string }>({
   value: T;
   change: (v: T) => void;
 }) {
+  const { s, accent, mode, color } = useTheme();
+
   return (
     <View style={{ gap: 10 }}>
       <Text style={s.label}>Símbolo e cor</Text>
@@ -467,14 +497,24 @@ export function Appearance<T extends { icon?: string; tint?: string }>({
         value={value.icon || '▣'}
         change={(icon) => change({ ...value, icon })}
       />
-      <View style={s.row}>
-        {['#145949', '#325BBA', '#B24435', '#8246AE', '#996000'].map((tint) => (
+      <View style={[s.row, { gap: 8, flexWrap: 'wrap' }]}>
+        {Object.entries({
+          '#145949': 'verde',
+          '#325BBA': 'azul',
+          '#B24435': 'vermelha',
+          '#8246AE': 'roxa',
+          '#996000': 'dourada',
+        }).map(([tint, name]) => (
           <Pressable
             key={tint}
-            accessibilityLabel={'Cor ' + tint}
+            accessibilityRole="button"
+            accessibilityState={{
+              selected: (value.tint || '#145949') === tint,
+            }}
+            accessibilityLabel={'Cor ' + name}
             onPress={() => change({ ...value, tint })}
             style={{
-              backgroundColor: tint,
+              backgroundColor: accent(tint),
               width: 40,
               height: 40,
               borderRadius: 20,
@@ -482,7 +522,7 @@ export function Appearance<T extends { icon?: string; tint?: string }>({
               justifyContent: 'center',
             }}
           >
-            <Text style={{ color: 'white' }}>
+            <Text style={{ color: mode === 'dark' ? color.canvas : 'white' }}>
               {(value.tint || '#145949') === tint ? '✓' : ''}
             </Text>
           </Pressable>

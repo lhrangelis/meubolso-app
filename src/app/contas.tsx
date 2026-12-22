@@ -11,7 +11,8 @@ import {
   ErrorText,
   goStatement,
 } from '../shared';
-import { Action, s, color } from '../ui';
+import { useTheme } from '../theme';
+import { Action } from '../ui';
 import {
   balance,
   decimal,
@@ -25,6 +26,8 @@ import {
 } from '../domain/ledger';
 import { useLedger } from '../state/ledger';
 export default function Accounts() {
+  const { s, color, accent } = useTheme();
+
   const { goals, cards, entries, accounts, amount, total, hidden, set } =
     useLedger();
   const [id, edit] = useState<string | null>(null);
@@ -205,7 +208,12 @@ export default function Accounts() {
               <View style={s.spread}>
                 <View style={[s.row, { flexShrink: 1 }]}>
                   <View style={s.square}>
-                    <Text style={{ color: a.tint || color.dark, fontSize: 22 }}>
+                    <Text
+                      style={{
+                        color: a.tint ? accent(a.tint) : color.dark,
+                        fontSize: 22,
+                      }}
+                    >
                       {a.icon || '▣'}
                     </Text>
                   </View>

@@ -12,7 +12,8 @@ import {
 import { startInactivityTimer } from './inactivity';
 import { LedgerProvider } from '../state/ledger';
 import { Page, Card, ErrorText, LinkText } from '../shared';
-import { Brand, s, color, Icon } from '../ui';
+import { useTheme } from '../theme';
+import { Brand, Icon } from '../ui';
 import type { Session } from '@supabase/supabase-js';
 
 function Button({
@@ -24,6 +25,8 @@ function Button({
   press: () => void;
   disabled?: boolean;
 }) {
+  const { s, color } = useTheme();
+
   return (
     <Pressable
       accessibilityRole="button"
@@ -31,7 +34,7 @@ function Button({
       onPress={press}
       style={[s.action, disabled && { opacity: 0.6 }]}
     >
-      <Text style={[s.body, { color: 'white' }]}>{label}</Text>
+      <Text style={[s.body, { color: color.onBrand }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -49,6 +52,8 @@ function SignIn({
   recovery: boolean;
   cancel: () => void;
 }) {
+  const { s, color, mode } = useTheme();
+
   const [email, setEmail] = useState(''),
     [password, setPassword] = useState('');
   const [visible, reveal] = useState(false);
@@ -158,6 +163,8 @@ function SignIn({
             <>
               <Text style={s.label}>E-mail</Text>
               <TextInput
+                keyboardAppearance={mode}
+                selectionColor={color.brand}
                 accessibilityLabel="E-mail"
                 style={s.field}
                 value={email}
@@ -178,6 +185,8 @@ function SignIn({
               <Text style={s.label}>{recovery ? 'Nova senha' : 'Senha'}</Text>
               <View style={{ justifyContent: 'center' }}>
                 <TextInput
+                  keyboardAppearance={mode}
+                  selectionColor={color.brand}
                   accessibilityLabel="Senha"
                   secureTextEntry={!visible}
                   style={[s.field, { paddingRight: 56 }]}
@@ -285,6 +294,8 @@ function SignIn({
   );
 }
 export function Access({ children }: { children: ReactNode }) {
+  const { s } = useTheme();
+
   const [user, identify] = useState<string | null>(null);
   const [mode, setMode] = useState<
     'loading' | 'login' | 'demo' | 'private' | 'locked' | 'recovery'

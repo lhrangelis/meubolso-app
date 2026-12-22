@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import Svg, { Polyline, Line } from 'react-native-svg';
-import { s, color } from './ui';
+import { useTheme } from './theme';
+
 import {
   monthName,
   monthDate,
@@ -12,6 +13,8 @@ import { Card } from './shared';
 
 type Analysis = ReturnType<typeof periodInsights>;
 export function Comparison({ data }: { data: Analysis }) {
+  const { s, color } = useTheme();
+
   const { now, previous, previousDays, elapsed, history, active } = data;
   const month = history[5].month;
   const label = (m: number, d: number) =>
@@ -63,6 +66,8 @@ export function Comparison({ data }: { data: Analysis }) {
 }
 
 export function Balances({ data }: { data: Analysis }) {
+  const { s, color } = useTheme();
+
   const [index, setIndex] = useState(5);
   const { history, projection, active } = data;
   const selected = history[index];
@@ -159,7 +164,7 @@ export function Balances({ data }: { data: Analysis }) {
                       borderRadius: 6,
                       borderWidth: 3,
                       borderColor: color.brand,
-                      backgroundColor: i === index ? color.brand : 'white',
+                      backgroundColor: i === index ? color.brand : color.paper,
                     }}
                   />
                 )}
