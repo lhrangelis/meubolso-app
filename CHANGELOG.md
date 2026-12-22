@@ -1,6 +1,33 @@
-# Histórico do MeuBolso
+# Histórico de versões do MeuBolso
 
 [Voltar ao README](README.md)
+
+## Linha do tempo
+
+Em 21 de dezembro de 2026, o MeuBolso evoluiu de um formulário de despesas com saldo em memória para um aplicativo com contas pessoais, planejamento e projeções. A **Fase 4.1 revisada** é o marco atual.
+
+O número de versão em `app.json` e `package.json` permaneceu em `1.0.0` durante essas etapas. As [tags do GitHub](https://github.com/lhrangelis/meubolso-app/tags) identificam retrospectivamente os marcos de desenvolvimento. Cada etapa com link abre o código daquele momento. A última coluna mostra as mudanças de cada commit.
+
+| Etapa | O que mudou | Commit |
+| --- | --- | --- |
+| [Projeto inicial](https://github.com/lhrangelis/meubolso-app/tree/base) | Estrutura inicial com Expo e TypeScript. | [`761ce86`](https://github.com/lhrangelis/meubolso-app/commit/761ce86fd27160b7da4315190ed223b893804662) |
+| [Primeira demonstração](https://github.com/lhrangelis/meubolso-app/tree/primeira-demo) | O usuário já podia registrar uma despesa e ver o saldo mudar. | [`564256f`](https://github.com/lhrangelis/meubolso-app/commit/564256f57524f5cc3263142912f310041e2f72bf) |
+| [Identidade visual](https://github.com/lhrangelis/meubolso-app/tree/identidade-visual) | A demonstração ganhou a marca Finanças e categorias de despesas. | [`f0dd661`](https://github.com/lhrangelis/meubolso-app/commit/f0dd661496b31df25fb51662ed09319086056280) |
+| [Fase 1](https://github.com/lhrangelis/meubolso-app/tree/fase-1) | Contas, extrato, planejamento e gráficos passaram a usar os mesmos lançamentos fictícios. | [`9fa9e28`](https://github.com/lhrangelis/meubolso-app/commit/9fa9e28fd168298540dfb35f3d667905a1e4077b) |
+| [Fase 2](https://github.com/lhrangelis/meubolso-app/tree/fase-2) | Com uma conta pessoal, o usuário passou a recuperar os dados em novas sessões. A demonstração continuou independente. | [`279e116`](https://github.com/lhrangelis/meubolso-app/commit/279e11618e2730eb8694133e5647b8caf1b0c39f) |
+| Documentação | O projeto ganhou um guia de instalação, capturas de tela e registros de arquitetura e testes. | [`52b895d`](https://github.com/lhrangelis/meubolso-app/commit/52b895dfc4abdfd92404798ae5276fd794cf61b4) |
+| [Fase 3](https://github.com/lhrangelis/meubolso-app/tree/fase-3) | O usuário passou a criar categorias próprias. O formulário passou a aguardar a confirmação da gravação. | [`cdae075`](https://github.com/lhrangelis/meubolso-app/commit/cdae0751e3064bd65a11407877b463f90e3965aa) |
+| [Fase 4](https://github.com/lhrangelis/meubolso-app/tree/fase-4) | O Dashboard passou a comparar meses e estimar o saldo no fechamento. | [`a497704`](https://github.com/lhrangelis/meubolso-app/commit/a49770473b7c72a40dbcb415d59b094fc3fe01e0) |
+| [Fase 4.1 inicial](https://github.com/lhrangelis/meubolso-app/tree/fase-4.1-inicial) | O app adotou o nome MeuBolso e passou a calcular o histórico a partir da data de referência de cada conta. | [`536ab58`](https://github.com/lhrangelis/meubolso-app/commit/536ab5845128ce9379794156f07ac3ecafdd0109) |
+| [Fase 4.1 revisada](https://github.com/lhrangelis/meubolso-app/tree/fase-4.1) | O usuário passou a atualizar os dados sem sair da tela. A revisão também corrigiu o controle de inatividade e a validação de metas. | [`5890d39`](https://github.com/lhrangelis/meubolso-app/commit/5890d3909627fec24e51797efcb17aeb8515d297) |
+
+### Comparar etapas
+
+- [Da primeira demonstração à Fase 1](https://github.com/lhrangelis/meubolso-app/compare/primeira-demo...fase-1) — veja como o registro de despesas passou a alimentar o extrato e os gráficos.
+- [Da Fase 1 à Fase 2](https://github.com/lhrangelis/meubolso-app/compare/fase-1...fase-2) — acompanhe a introdução de autenticação, tabelas e políticas de acesso por usuário.
+- [Da Fase 4 à revisão da Fase 4.1](https://github.com/lhrangelis/meubolso-app/compare/fase-4...fase-4.1) — confira os ajustes de saldo histórico e os testes de inatividade.
+
+As notas abaixo detalham as fases da mais recente para a mais antiga.
 
 ## 21 de dezembro de 2026 · Fase 4.1 revisada após testes no Android
 

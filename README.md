@@ -4,6 +4,8 @@ Aplicativo de finanças pessoais para acompanhar saldos, registrar despesas e en
 
 **Fase 4.1 · Reteste aprovado no Moto G6 Plus (Android 9, Expo Go) · validação no iPhone pendente**
 
+[Histórico de versões](CHANGELOG.md#linha-do-tempo) · [Tags no GitHub](https://github.com/lhrangelis/meubolso-app/tags) · [Comparar a primeira demonstração com a Fase 4.1](https://github.com/lhrangelis/meubolso-app/compare/primeira-demo...fase-4.1)
+
 <p align="center">
   <img src="docs/telas/Inicio.png" width="30%" alt="Início com saldo consolidado e orçamento de alimentação" />
   <img src="docs/telas/Dashboard.png" width="30%" alt="Receitas e despesas dos últimos seis meses" />
@@ -66,7 +68,7 @@ O modo pessoal começa com saldo zero e exige conexão para salvar. A atualizaç
 - [Instalação, Supabase, autenticação e dispositivos](docs/configuracao.md)
 - [Arquitetura, modelo de dados e regras financeiras](docs/arquitetura.md)
 - [Testes executados e roteiro de validação física](docs/testes.md)
-- [Histórico de entregas e próximos marcos](CHANGELOG.md)
+- [Histórico de versões, notas de cada fase e próximos marcos](CHANGELOG.md)
 
 ## Verificar o projeto
 
