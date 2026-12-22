@@ -74,7 +74,7 @@ export default function Dashboard() {
   const max = 3 * step * Math.ceil(peak / (3 * step));
   const circ = 2 * Math.PI * 52;
   return (
-    <Page title="Dashboard">
+    <Page title="Dashboard" allowRefresh>
       <Period month={month} change={change} />
       <AccountPicker id={account} change={pick} all />
       {!hidden && (

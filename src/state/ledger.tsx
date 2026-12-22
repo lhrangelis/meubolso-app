@@ -7,7 +7,7 @@ import {
   type ReactNode,
   type SetStateAction,
 } from 'react';
-import { Text, Pressable, View } from 'react-native';
+import { Text, Pressable, View, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   categoryNames,
@@ -28,18 +28,25 @@ function useStore(privateMode: boolean, leave: () => void) {
   }));
   const [hidden, hide] = useState(false);
   const [status, setStatus] = useState(privateMode ? 'loading' : 'ready');
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshFailed, setRefreshFailed] = useState(false);
   const lock = useRef(false);
   const data = snapshot.data;
   async function refresh() {
     if (!privateMode || lock.current) return;
     lock.current = true;
-    setStatus('loading');
+    const background = status === 'ready';
+    setRefreshFailed(false);
+    if (background) setRefreshing(true);
+    else setStatus('loading');
     try {
       update(await loadData());
       setStatus('ready');
     } catch {
-      setStatus('read');
+      if (background) setRefreshFailed(true);
+      else setStatus('read');
     } finally {
+      setRefreshing(false);
       lock.current = false;
     }
   }
@@ -101,6 +108,8 @@ function useStore(privateMode: boolean, leave: () => void) {
     privateMode,
     leave,
     refresh,
+    refreshing,
+    refreshFailed,
     status,
   };
 }
@@ -130,6 +139,12 @@ export function LedgerProvider({
     return (
       <SafeAreaView style={s.page}>
         <View style={s.wrap}>
+          {busy && (
+            <ActivityIndicator
+              color={color.brand}
+              accessibilityLabel="Carregando dados"
+            />
+          )}
           <Text style={s.title}>
             {busy
               ? 'Carregando seus dados…'
@@ -220,6 +235,9 @@ export function LedgerProvider({
       )}
     </Context.Provider>
   );
+}
+export function useOptionalLedger() {
+  return useContext(Context);
 }
 export function useLedger() {
   const ledger = useContext(Context);

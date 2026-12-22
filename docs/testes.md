@@ -17,11 +17,13 @@ Registro de 21 de dezembro de 2026. As capturas do README foram feitas na web. O
 | TypeScript e ESLint | Verificação estática | Aprovado |
 | Expo | Exportação dos pacotes Android, iOS e web | Aprovado |
 | Recuperação por link | Redefinir a senha e fazer novo login | Pendente de teste completo |
-| Android e iPhone físicos | Uso, biometria e persistência entre dispositivos | Pendente |
+| Moto G6 Plus, Android 9, Expo Go | Testes A e B de navegação, saldos e transferências relatados pelo responsável | Aprovado |
+| Moto G6 Plus, Android 9, Expo Go | Reteste geral das correções da Fase 4.1 pelo responsável | Aprovado, sem novos problemas relatados |
+| Dispositivos físicos | Validação no iPhone, cenários específicos de biometria e sincronização entre aparelhos | Pendente |
 
 ## Reproduzir os testes automatizados
 
-Execute `npm.cmd test` na raiz. São 15 testes, dos quais 14 verificam o [domínio](../tests/ledger.test.mjs) e um aplica as três migrações em um [PostgreSQL em memória](../tests/database.test.mjs). O teste local simula a identidade do Supabase e não envia e-mails.
+Execute `npm.cmd test` na raiz. São 18 testes. Há 14 de [domínio](../tests/ledger.test.mjs), três de [inatividade](../tests/inactivity.test.mjs) e um que aplica as três migrações em um [PostgreSQL em memória](../tests/database.test.mjs). O teste local simula a identidade do Supabase e não envia e-mails.
 
 1. Saldo de R$ 1.000,00 menos R$ 45,00 resulta em R$ 955,00.
 2. Uma transferência altera as contas individuais, mantendo os totais de receitas e despesas.
@@ -38,7 +40,7 @@ Na demonstração web, a despesa Consulta de R$ 37,20 na nova categoria Saúde a
 
 Ainda falta simular uma interrupção real durante o envio no modo pessoal. O formulário deve manter os dados em memória se não houver confirmação. Se a gravação já tiver sido efetivada, uma nova tentativa com a revisão antiga deve exigir recarga. Confira o extrato antes de criar outra operação.
 
-## Roteiro pendente para aparelhos físicos
+## Roteiro para repetir em aparelhos físicos
 
 Repita em Android e iPhone com valores fictícios. Em cada execução, registre modelo, versão do sistema, tipo de build, resultado e eventual erro sem incluir credenciais.
 
@@ -65,7 +67,7 @@ Em **Início**, selecione **Reiniciar demonstração** e depois **Começar só c
 
 ## Fase 4.1 · Regressão
 
-Na demonstração web, o saldo de R$ 15.231,20 passou a R$ 13.996,64 após cadastrar uma conta com saldo inicial de −R$ 1.234,56. A entrada 10122026 apareceu como 10/12/2026. Também foram verificados o avanço até janeiro de 2027, o arquivamento e a reativação da meta de reserva, a identificação de conta no Início e o bloqueio de edição de limites com os valores ocultos. TypeScript, ESLint, 15 testes e exportação para as três plataformas passaram.
+Na demonstração web, o saldo de R$ 15.231,20 passou a R$ 13.996,64 após cadastrar uma conta com saldo inicial de −R$ 1.234,56. A entrada 10122026 apareceu como 10/12/2026. Também foram verificados o avanço até janeiro de 2027, o arquivamento e a reativação da meta de reserva, a identificação de conta no Início e o bloqueio de edição de limites com os valores ocultos. A versão inicial da Fase 4.1 passou nas verificações de TypeScript, ESLint, 15 testes e exportação para as três plataformas.
 
 A suíte cobre valores brasileiros, saldo negativo, o limite em 99,99%, 100% e 100,01%, gastos sem orçamento, datas de referência e transferências no primeiro dia. O teste de banco atualiza uma base já populada, rejeita datas inconsistentes e valida remoção de limite, arquivamento e proteção da última conta.
 
@@ -74,3 +76,18 @@ A suíte cobre valores brasileiros, saldo negativo, o limite em 99,99%, 100% e 1
 - [ ] Tentar editar simultaneamente em dois aparelhos. Conferir o rascunho antes de descartar e recarregar.
 - [ ] Em uma instalação de teste, cadastrar conta com referência, sair e entrar. Confirmar data, sinal, saldo e histórico.
 - [ ] Revalidar recuperação por e-mail. A prévia ainda usa o retorno web no computador.
+
+## Reteste no Moto G6 Plus
+
+O responsável confirmou o resultado geral após os ajustes. A configuração inicial era Android 9 sem bloqueio de tela, com abertura pelo QR Code do Expo Go. O reteste não especificou se houve cadastro de uma digital.
+
+No Android 9 sem bloqueio de tela, o retorno ao login da conta pessoal ao minimizar é esperado. Um temporizador da conta anterior podia voltar a ser armado por toques na demonstração. Os testes com relógio simulado cobrem a saída, a renovação ao tocar e o bloqueio ao minimizar.
+
+Na prévia web em 360 × 640, o cartão da demonstração apareceu inteiro e foi possível alternar a visibilidade da senha. A meta sem nome ou só com espaços mostrou a mensagem e manteve o botão desativado. Tocar novamente em Planejar preservou a edição. A meta de R$ 700 apareceu na lista após informar o nome e salvar.
+
+### Roteiro de regressão para novas versões
+
+- No Android, conferir a última linha da demonstração e alternar o olho da senha. Repetir a criação da meta sem nome.
+- Sair da conta pessoal, entrar na demonstração, tocar em uma aba e aguardar seis minutos sem recarregar o Expo Go. A demonstração deve permanecer aberta.
+- Com uma digital forte cadastrada, entrar novamente na conta pessoal. Minimizar, retornar e desbloquear. Sem biometria, conferir o aviso de novo login.
+- Na conta pessoal, filtrar o Extrato, repetir a aba e puxar para baixo no topo da tela. Conferir o indicador e os filtros após a atualização. Sem rede, a última consulta deve ficar visível com um aviso. O gesto não se aplica à demonstração ou à edição de formulários.

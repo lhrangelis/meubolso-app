@@ -9,6 +9,7 @@ import {
   unlock,
   recoveryLink,
 } from './client';
+import { startInactivityTimer } from './inactivity';
 import { LedgerProvider } from '../state/ledger';
 import { Page, Card, ErrorText, LinkText } from '../shared';
 import { Brand, s, color, Icon } from '../ui';
@@ -37,17 +38,26 @@ function Button({
 const callback = 'http://localhost:3000';
 function SignIn({
   demo,
+  sessionNotice,
   enter,
   recovery,
   cancel,
 }: {
   demo: () => void;
+  sessionNotice: string;
   enter: (s: Session) => Promise<void>;
   recovery: boolean;
   cancel: () => void;
 }) {
   const [email, setEmail] = useState(''),
     [password, setPassword] = useState('');
+  const [visible, reveal] = useState(false);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') reveal(false);
+    });
+    return () => sub.remove();
+  }, []);
   const [step, select] = useState<'login' | 'create' | 'forgot'>('login');
   const [busy, wait] = useState(false),
     [message, show] = useState(''),
@@ -55,6 +65,7 @@ function SignIn({
   const create = step === 'create',
     forgot = step === 'forgot';
   function change(next: typeof step) {
+    reveal(false);
     select(next);
     setPassword('');
     show('');
@@ -70,6 +81,7 @@ function SignIn({
       (!password || ((create || recovery) && password.length < 12))
     )
       return show('Use uma senha com pelo menos 12 caracteres.');
+    reveal(false);
     wait(true);
     show('');
     notify('');
@@ -117,9 +129,9 @@ function SignIn({
     }
   }
   return (
-    <Page>
+    <Page accessPage>
       <Brand badge="Acesso pessoal" />
-      <View style={{ gap: 9, marginTop: 10 }}>
+      <View style={{ gap: 6 }}>
         <Text style={[s.title, { fontSize: 28 }]}>
           {recovery
             ? 'Nova senha'
@@ -139,6 +151,7 @@ function SignIn({
                 : 'Entre para consultar suas contas e salvar lançamentos.'}
         </Text>
       </View>
+      {!!sessionNotice && <ErrorText text={sessionNotice} />}
       {client && (
         <Card>
           {!recovery && (
@@ -163,25 +176,45 @@ function SignIn({
           {!forgot && (
             <>
               <Text style={s.label}>{recovery ? 'Nova senha' : 'Senha'}</Text>
-              <TextInput
-                accessibilityLabel="Senha"
-                secureTextEntry
-                style={s.field}
-                value={password}
-                onChangeText={setPassword}
-                autoCapitalize="none"
-                autoCorrect={false}
-                editable={!busy}
-                maxLength={128}
-                placeholder={
-                  create || recovery ? 'Mínimo de 12 caracteres' : 'Sua senha'
-                }
-                placeholderTextColor={color.soft}
-                autoComplete={
-                  create || recovery ? 'new-password' : 'current-password'
-                }
-                onSubmitEditing={() => submit()}
-              />
+              <View style={{ justifyContent: 'center' }}>
+                <TextInput
+                  accessibilityLabel="Senha"
+                  secureTextEntry={!visible}
+                  style={[s.field, { paddingRight: 56 }]}
+                  value={password}
+                  onChangeText={setPassword}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  editable={!busy}
+                  maxLength={128}
+                  placeholder={
+                    create || recovery ? 'Mínimo de 12 caracteres' : 'Sua senha'
+                  }
+                  placeholderTextColor={color.soft}
+                  autoComplete={
+                    create || recovery ? 'new-password' : 'current-password'
+                  }
+                  onSubmitEditing={() => submit()}
+                />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    visible ? 'Ocultar senha' : 'Mostrar senha'
+                  }
+                  disabled={busy}
+                  onPress={() => reveal((v) => !v)}
+                  style={{
+                    position: 'absolute',
+                    right: 3,
+                    height: 48,
+                    width: 48,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Icon name={visible ? 'hidden' : 'eye'} tint={color.dark} />
+                </Pressable>
+              </View>
             </>
           )}
           <ErrorText text={message} />
@@ -220,17 +253,33 @@ function SignIn({
             ))}
         </Card>
       )}
-      {!recovery && (
-        <Card>
-          <View style={s.row}>
+      {!recovery && !busy && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Explorar demonstração"
+          accessibilityHint="Abre seis meses de dados fictícios"
+          onPress={demo}
+          style={({ pressed }) => [
+            s.card,
+            s.row,
+            {
+              padding: 16,
+              backgroundColor: pressed ? color.mint : color.paper,
+              overflow: 'visible',
+            },
+          ]}
+        >
+          <View style={s.square}>
             <Icon name="chart" tint={color.brand} />
-            <Text style={s.body}>Demonstração</Text>
           </View>
-          <Text style={s.muted}>
-            Explore seis meses de exemplos sem alterar seus dados pessoais.
-          </Text>
-          {!busy && <LinkText label="Explorar demonstração" press={demo} />}
-        </Card>
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text style={[s.body, { color: color.dark }]}>
+              Explorar demonstração
+            </Text>
+            <Text style={s.muted}>Seis meses de dados fictícios</Text>
+          </View>
+          <Icon name="right" tint={color.brand} />
+        </Pressable>
       )}
     </Page>
   );
@@ -321,18 +370,20 @@ export function Access({ children }: { children: ReactNode }) {
   }, []);
   useEffect(() => {
     if (mode !== 'private') return;
-    const lock = () => {
+    const { renew, lock, stop } = startInactivityTimer(() => {
       if (protectedDevice.current) setMode('locked');
-      else void exit();
-    };
+      else {
+        show(
+          mobile
+            ? 'Para proteger seus dados, entre novamente. O desbloqueio biométrico não está disponível neste aparelho.'
+            : 'Sessão encerrada por segurança. Entre novamente.',
+        );
+        void exit();
+      }
+    });
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'background') lock();
     });
-    let timer = setTimeout(lock, 5 * 60 * 1000);
-    const renew = () => {
-      clearTimeout(timer);
-      timer = setTimeout(lock, 5 * 60 * 1000);
-    };
     renewTouch.current = renew;
     if (typeof document !== 'undefined') {
       document.addEventListener('pointerdown', renew);
@@ -340,7 +391,8 @@ export function Access({ children }: { children: ReactNode }) {
     }
     return () => {
       sub.remove();
-      clearTimeout(timer);
+      stop();
+      renewTouch.current = () => {};
       if (typeof document !== 'undefined') {
         document.removeEventListener('pointerdown', renew);
         document.removeEventListener('keydown', renew);
@@ -349,7 +401,7 @@ export function Access({ children }: { children: ReactNode }) {
   }, [mode]);
   if (mode === 'loading')
     return (
-      <Page>
+      <Page accessPage>
         <Text style={s.muted}>Verificando sessão…</Text>
       </Page>
     );
@@ -365,15 +417,15 @@ export function Access({ children }: { children: ReactNode }) {
             setMode('demo');
           }}
           enter={enter}
+          sessionNotice={error}
         />
-        <ErrorText text={error} />
       </View>
     );
   const locked = mode === 'locked';
   return (
     <>
       {locked && (
-        <Page>
+        <Page accessPage>
           <Brand badge="Bloqueado" />
           <Text style={s.title}>Sessão protegida</Text>
           <Button
@@ -394,7 +446,9 @@ export function Access({ children }: { children: ReactNode }) {
         style={{ flex: 1, display: locked ? 'none' : 'flex' }}
         accessibilityElementsHidden={locked}
         importantForAccessibility={locked ? 'no-hide-descendants' : 'auto'}
-        onTouchStart={() => renewTouch.current()}
+        onTouchStart={
+          mode === 'private' ? () => renewTouch.current() : undefined
+        }
       >
         <LedgerProvider
           key={user ?? 'demo'}

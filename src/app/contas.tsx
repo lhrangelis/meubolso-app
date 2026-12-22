@@ -73,7 +73,7 @@ export default function Accounts() {
     edit(null);
   }
   return (
-    <Page title="Contas">
+    <Page title="Contas" allowRefresh={id === null}>
       {id !== null ? (
         <Card>
           <Text style={s.title}>{id ? 'Editar conta' : 'Nova conta'}</Text>

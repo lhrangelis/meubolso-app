@@ -75,8 +75,14 @@ As referências de origem e destino usam a chave composta da conta. Uma transfer
 - O gráfico mostra a projeção apenas no ponto atual. Com menos de três dias de despesas, indica a fragilidade da estimativa. Nenhuma despesa é descartada automaticamente.
 - Durante o bloqueio local com biometria, o formulário permanece montado em memória e oculto. O encerramento de sessão ou do processo descarta rascunhos. Em conflito, o usuário pode conferir o formulário antes de recarregar. Não há mesclagem automática.
 
+## Atualização das consultas
+
+Tocar na aba ativa mantém a tela, os filtros e os campos em edição. Na conta pessoal, puxar uma consulta móvel para baixo chama a mesma rotina de **Atualizar dados** do Início. O indicador acompanha a consulta ao Supabase. Se a atualização falhar, a tela mantém os dados anteriores e mostra um aviso. Durante a edição, o gesto fica indisponível. A demonstração usa apenas os dados em memória.
+
 ## Sessões e limites
 
 A web mantém a sessão em memória. Em dispositivos móveis com biometria cadastrada, o token de renovação fica no SecureStore. O aplicativo solicita autenticação local ao restaurar a sessão e ao bloquear. Após cinco minutos de inatividade ou entrada em segundo plano, encerra a sessão se o bloqueio local estiver indisponível.
+
+O [temporizador de inatividade](../src/backend/inactivity.ts) existe apenas enquanto a conta pessoal está desbloqueada. Cada interação renova a contagem. Bloquear ou sair cancela a contagem e invalida os callbacks antigos, inclusive ao trocar para a demonstração.
 
 O ícone de olho reduz a exposição de valores nas telas de consulta. Ele não substitui o bloqueio do dispositivo. O projeto está em validação pessoal, sem sincronização bancária ou armazenamento financeiro offline.

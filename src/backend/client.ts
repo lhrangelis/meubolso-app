@@ -30,8 +30,18 @@ export const client =
 const tokenKey =
   'financas.' + (url?.split('/')[2]?.split('.')[0] ?? 'local') + '.refresh';
 export const mobile = Platform.OS !== 'web';
-export const enrolled = async () =>
-  mobile && (await Local.hasHardwareAsync()) && (await Local.isEnrolledAsync());
+// Android 9 e 10 não aceitam BIOMETRIC_STRONG combinado com DEVICE_CREDENTIAL.
+const legacyAndroid =
+  Platform.OS === 'android' && Number(Platform.Version) < 30;
+export const enrolled = async () => {
+  if (!mobile) return false;
+  if (legacyAndroid)
+    return (
+      (await Local.getEnrolledLevelAsync()) ===
+      Local.SecurityLevel.BIOMETRIC_STRONG
+    );
+  return (await Local.hasHardwareAsync()) && (await Local.isEnrolledAsync());
+};
 export const unlock = async () =>
   mobile &&
   (
@@ -40,6 +50,7 @@ export const unlock = async () =>
       cancelLabel: 'Cancelar',
       fallbackLabel: 'Usar código do aparelho',
       biometricsSecurityLevel: 'strong',
+      disableDeviceFallback: legacyAndroid,
     })
   ).success;
 export async function remember(token: string | null) {

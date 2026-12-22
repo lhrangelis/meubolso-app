@@ -100,17 +100,22 @@ export function Action({
   label,
   press,
   plus = false,
+  disabled = false,
 }: {
   label: string;
   press: () => void;
   plus?: boolean;
+  disabled?: boolean;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
+      disabled={disabled}
+      accessibilityState={{ disabled }}
       onPress={press}
       style={({ pressed }) => [
         s.action,
+        disabled && { backgroundColor: color.soft },
         pressed && { backgroundColor: color.dark },
       ]}
     >

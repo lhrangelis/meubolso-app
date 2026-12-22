@@ -2,7 +2,16 @@
 
 [Voltar ao README](README.md)
 
-## 21 de dezembro de 2026 · Fase 4.1 em desenvolvimento
+## 21 de dezembro de 2026 · Fase 4.1 revisada após testes no Android
+
+O responsável pelo projeto aprovou o reteste geral no Moto G6 Plus com Android 9 via Expo Go. O [registro de testes](docs/testes.md) separa esse resultado dos cenários ainda pendentes.
+
+- Validação de nome obrigatório na meta, visibilidade de senha e acesso compacto à demonstração.
+- A aba atual preserva o conteúdo. Na conta pessoal, puxar para baixo nas consultas móveis atualiza os dados sem desmontar a tela.
+- O temporizador da conta pessoal é descartado ao sair. A demonstração fica fora do controle de inatividade. Três testes com relógio simulado ampliam a suíte para 18 testes.
+- Em Android anterior ao 11, a autenticação local solicita somente biometria forte, evitando a combinação incompatível com a credencial do aparelho. Veja a [documentação do Android](https://developer.android.com/identity/sign-in/biometric-auth).
+
+## 21 de dezembro de 2026 · Fase 4.1 inicial
 
 - Marca MeuBolso, máscara de data, valores brasileiros e conta identificada no extrato consolidado.
 - Histórico com data de referência, saldo inicial negativo, remoção de contas vazias e aviso para projeções com poucos dados.
@@ -10,7 +19,7 @@
 - Ajustes de privacidade, tratamento de saída e preservação de formulários no bloqueio local e em conflitos.
 - Histórico das migrações alinhado ao Supabase e suíte ampliada para 15 testes.
 
-## 21 de dezembro de 2026 · Fase 4 em desenvolvimento
+## 21 de dezembro de 2026 · Fase 4 · Dashboard e planejamento
 
 - O Dashboard compara receitas, despesas e resultado com o mês anterior. No mês atual, a comparação termina no mesmo dia ou no último dia disponível do mês anterior.
 - A aba Saldos exibe seis meses por conta ou no consolidado. Como as contas ainda não têm data de abertura, todo saldo inicial entra na base histórica.
@@ -44,6 +53,6 @@
 ## Próximos marcos planejados
 
 1. Concluir a validação de recuperação de acesso, sessões e biometria nos aparelhos físicos.
-2. Revisar o núcleo financeiro e a experiência de uso com base nos testes.
+2. Validar alterações concorrentes entre aparelhos e recuperação após falha de rede.
 3. Evoluir a integração bancária em ambiente de teste com dados sintéticos. Validar a disponibilidade do acesso pessoal do Meu Pluggy antes de conectar contas reais.
 4. Implementar conciliação e atualização bancária com credenciais mantidas exclusivamente no servidor.

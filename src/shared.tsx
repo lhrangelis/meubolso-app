@@ -5,6 +5,8 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  RefreshControl,
+  ActivityIndicator,
   Text,
   TextInput,
   View,
@@ -12,24 +14,32 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { monthName, current, dateText, type Entry } from './domain/ledger';
 import { s, color, Icon, categoryStyle } from './ui';
-import { useLedger } from './state/ledger';
+import { useLedger, useOptionalLedger } from './state/ledger';
 
 export function Page({
   title,
   children,
   back = false,
+  allowRefresh = false,
+  accessPage = false,
   from,
 }: {
   title?: string;
   children: ReactNode;
   back?: boolean;
+  allowRefresh?: boolean;
+  accessPage?: boolean;
   from?: string;
 }) {
+  const ledger = useOptionalLedger();
+  const refreshable = allowRefresh && ledger?.privateMode && !ledger.locked;
   return (
     <SafeAreaView
       style={s.page}
       edges={
-        back ? ['top', 'left', 'right', 'bottom'] : ['top', 'left', 'right']
+        back || accessPage
+          ? ['top', 'left', 'right', 'bottom']
+          : ['top', 'left', 'right']
       }
     >
       <KeyboardAvoidingView
@@ -38,8 +48,37 @@ export function Page({
       >
         <ScrollView
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={s.wrap}
+          keyboardDismissMode="on-drag"
+          refreshControl={
+            refreshable && Platform.OS !== 'web' ? (
+              <RefreshControl
+                refreshing={ledger.refreshing}
+                onRefresh={() => void ledger.refresh()}
+                colors={[color.brand]}
+                tintColor={color.brand}
+              />
+            ) : undefined
+          }
+          contentContainerStyle={[
+            s.wrap,
+            accessPage && { paddingTop: 16, paddingBottom: 48, gap: 14 },
+          ]}
         >
+          {refreshable && ledger.refreshing && Platform.OS === 'web' && (
+            <ActivityIndicator
+              accessibilityLabel="Atualizando dados"
+              color={color.brand}
+            />
+          )}
+          {refreshable && ledger.refreshFailed && (
+            <Text
+              accessibilityRole="alert"
+              style={[s.muted, { color: color.expense }]}
+            >
+              Não foi possível atualizar. Os dados anteriores continuam
+              visíveis. Tente novamente.
+            </Text>
+          )}
           {title && (
             <View style={s.spread}>
               <View style={s.row}>

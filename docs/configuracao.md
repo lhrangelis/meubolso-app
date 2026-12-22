@@ -66,5 +66,7 @@ Se o QR Code não funcionar, verifique se os dois dispositivos podem se comunica
 | Acesso pessoal indisponível | Verifique as variáveis em `.env.local` e reinicie o Expo. |
 | E-mail não recebido | Confira spam, endereço, limites de envio e configuração de SMTP. |
 | Link não abre no celular | Abra o e-mail pelo PC da prévia. No celular, localhost aponta para o próprio aparelho. |
+| Conta pessoal pede login após minimizar | Sem biometria compatível, o app encerra a sessão ao entrar em segundo plano ou após cinco minutos de inatividade. No Android 9, cadastre uma digital compatível e entre novamente para testar o desbloqueio. |
+| A aba atual não recarrega ao tocar | Para preservar os filtros, toque em **Atualizar dados** no Início ou puxe a consulta para baixo no celular. O gesto só está disponível na conta pessoal, fora dos formulários de edição. |
 | Dados divergentes entre aparelhos | Use **Atualizar dados** no fim do Início. Se houver conflito, recarregue e confira o extrato antes de repetir a alteração. |
 | Erro ao carregar dados | Verifique conexão e migração. Evite desabilitar as políticas de segurança para corrigir um erro de acesso. |

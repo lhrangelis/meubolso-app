@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { Keyboard, Text, View } from 'react-native';
 import {
   Card,
   Page,
@@ -40,6 +40,7 @@ export default function Planning() {
     [id, identify] = useState(''),
     [error, warn] = useState('');
   const budget = mode === 'Orçamentos';
+  const missingName = !budget && !name.trim();
   const items = budgets.filter((b) => b.month === month);
   const expenses = byCategory(select(entries, month));
   const summary = budgetSummary(items, expenses);
@@ -60,6 +61,8 @@ export default function Planning() {
     else limit(goal ? decimal(goal.target) : '');
   }
   async function save() {
+    Keyboard.dismiss();
+    if (missingName) return;
     const target = parseCents(value),
       sum = parseCents(saved, true);
     if (!target) return warn('Informe um valor maior que zero.');
@@ -77,8 +80,10 @@ export default function Planning() {
       )
         return;
     } else {
-      if (!name.trim() || sum === null)
-        return warn('Preencha o nome e o valor acumulado, que pode ser zero.');
+      if (sum === null)
+        return warn(
+          'Informe o valor acumulado. Se ainda não começou, digite zero.',
+        );
       const goal = {
         name: name.trim(),
         target,
@@ -96,7 +101,7 @@ export default function Planning() {
     edit(false);
   }
   return (
-    <Page title="Planejamento">
+    <Page title="Planejamento" allowRefresh={!editing}>
       <Choices
         items={['Orçamentos', 'Metas']}
         value={mode}
@@ -165,29 +170,44 @@ export default function Planning() {
               change={(v) => choose(v as Category)}
             />
           ) : (
-            <Input
-              label="Nome da meta"
-              value={name}
-              change={label}
-              placeholder="Ex. Viagem"
-            />
+            <View style={{ gap: 5 }}>
+              <Input
+                label="Nome da meta (obrigatório)"
+                value={name}
+                change={(v) => {
+                  label(v);
+                  warn('');
+                }}
+                placeholder="Ex. Viagem"
+              />
+              {missingName && (
+                <ErrorText text="Informe o nome da meta para salvar." />
+              )}
+            </View>
           )}
           <Input
             number
             label={budget ? 'Limite mensal (R$)' : 'Valor da meta (R$)'}
             value={value}
-            change={limit}
+            change={(v) => {
+              limit(v);
+              warn('');
+            }}
           />
           {!budget && (
             <Input
               number
               label="Valor acumulado (R$)"
               value={saved}
-              change={progress}
+              change={(v) => {
+                progress(v);
+                warn('');
+              }}
             />
           )}
           <ErrorText text={error} />
           <Action
+            disabled={missingName}
             label={budget ? 'Salvar orçamento' : 'Salvar meta'}
             press={save}
           />

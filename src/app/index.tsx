@@ -47,6 +47,7 @@ export default function Home() {
     privateMode,
     leave,
     refresh,
+    refreshing,
   } = useLedger();
   const [reset, ask] = useState(false);
   const month = current(),
@@ -61,7 +62,7 @@ export default function Home() {
     .sort((a, b) => b.used / b.limit - a.used / a.limit);
   const top = limits[0];
   return (
-    <Page>
+    <Page allowRefresh>
       <Brand badge={privateMode ? 'Pessoal' : 'Demonstração'} />
       <View style={[s.card, { padding: 18, gap: 12 }]}>
         <Ribbon />
@@ -143,7 +144,10 @@ export default function Home() {
       <List rows={rows.slice(0, 3)} />
       {privateMode ? (
         <View style={s.spread}>
-          <LinkText label="Atualizar dados" press={() => void refresh()} />
+          <LinkText
+            label={refreshing ? 'Atualizando…' : 'Atualizar dados'}
+            press={() => void refresh()}
+          />
           <LinkText label="Sair da conta" press={leave} />
         </View>
       ) : (

@@ -47,7 +47,9 @@ export default function Layout() {
                     accessibilityState={{ selected: active }}
                     accessibilityLabel={title}
                     key={href}
-                    onPress={() => router.replace(href)}
+                    onPress={() => {
+                      if (!active) router.replace(href);
+                    }}
                     style={{
                       flex: icon === 'chart' ? 1.3 : 1,
                       paddingTop: 10,

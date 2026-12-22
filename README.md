@@ -2,7 +2,7 @@
 
 Aplicativo de finanças pessoais para acompanhar saldos, registrar despesas e entender para onde vai o dinheiro. O projeto reúne uma interface em React Native e uma camada de persistência em PostgreSQL com Supabase Auth.
 
-**Fase 4.1 · Estabilização do núcleo financeiro · testes em aparelhos físicos pendentes**
+**Fase 4.1 · Reteste aprovado no Moto G6 Plus (Android 9, Expo Go) · validação no iPhone pendente**
 
 <p align="center">
   <img src="docs/telas/Inicio.png" width="30%" alt="Início com saldo consolidado e orçamento de alimentação" />
@@ -39,8 +39,8 @@ Abra [localhost:3000](http://localhost:3000) e escolha **Explorar demonstração
 | Extrato | Buscar pela descrição, filtrar por conta, mês, tipo e categoria, editar e excluir registros. |
 | Adicionar | Registrar receita, despesa ou transferência entre contas próprias. Criar e renomear categorias de despesa em **Gerenciar categorias**. |
 | Dashboard | Comparar períodos em Fluxo e consultar seis meses de saldos e a projeção de fechamento em Saldos. |
-| Planejar | Definir limites mensais e atualizar o progresso de metas. |
-| Contas | Criar e editar contas manuais, consultar saldos individuais e abrir extratos. |
+| Planejar | Definir ou remover limites para até 12 meses à frente. Criar metas com nome obrigatório, atualizar o progresso, arquivar e reativar. |
+| Contas | Definir saldo inicial e data de referência, consultar extratos e excluir contas vazias sem movimentações. |
 
 <p align="center">
   <img src="docs/telas/Extrato.png" width="23%" alt="Extrato de movimentações" />
@@ -59,7 +59,7 @@ Abra [localhost:3000](http://localhost:3000) e escolha **Explorar demonstração
 | Persistência | PostgreSQL, funções SQL e políticas por usuário |
 | Qualidade | TypeScript estrito, ESLint, Node Test Runner e PGlite |
 
-O modo pessoal começa com saldo zero e exige conexão para salvar. A atualização entre dispositivos é manual. O modo demonstração e o modo pessoal têm estados separados. A integração bancária via Meu Pluggy está no planejamento.
+O modo pessoal começa com saldo zero e exige conexão para salvar. A atualização entre dispositivos é manual. No celular, puxe a tela de consulta para baixo a partir do topo. Na web, use **Atualizar dados** no Início. O modo demonstração e o modo pessoal têm estados separados. A integração bancária via Meu Pluggy está no planejamento.
 
 ## Documentação
 
@@ -77,6 +77,6 @@ npm.cmd test
 npx.cmd expo export --platform all
 ```
 
-Os testes usam PostgreSQL local em memória e dispensam credenciais. A exportação verifica os pacotes JavaScript para Android, iOS e web. A instalação e a execução em aparelhos são verificadas separadamente.
+Os 18 testes cobrem cálculos financeiros, inatividade e persistência em PostgreSQL local em memória. A suíte dispensa credenciais. A exportação verifica os pacotes JavaScript para Android, iOS e web. A instalação e a execução em aparelhos são verificadas separadamente.
 
 Projeto de portfólio de [lhrangelis](https://github.com/lhrangelis). Consulte a [licença incluída no projeto](LICENSE).
