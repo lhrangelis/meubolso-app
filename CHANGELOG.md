@@ -2,13 +2,13 @@
 
 [Voltar ao README](README.md)
 
-[Evolução das telas](#evolução-das-telas) · [Linha do tempo](#linha-do-tempo) · [Próximos marcos](#próximos-marcos-planejados)
+[Fase 5.1](#fase-51) · [Evolução das telas](#evolução-das-telas) · [Linha do tempo](#linha-do-tempo) · [Próximos marcos](#próximos-marcos-planejados)
 
 ## Evolução das telas
 
 Como mudou o registro de um almoço de **R$ 45,00**? Nas duas primeiras versões, o mesmo exemplo mostra o que mudou no formulário e no saldo. Na Fase 4.1, a demonstração já permite acompanhar o impacto dos gastos no orçamento e na projeção do mês.
 
-*Capturas da versão web em formato de celular (390 × 844), com dados fictícios. As duas primeiras etapas foram reproduzidas a partir dos commits originais.*
+*Capturas da versão web em formato de celular (390 × 844), com dados fictícios. As telas de cada etapa foram capturadas na versão correspondente.*
 
 ### [Primeira demonstração](https://github.com/lhrangelis/meubolso-app/tree/primeira-demo) · Valor e descrição
 
@@ -38,11 +38,37 @@ O Início reúne as contas e destaca quanto do limite de Alimentação já foi u
   <img src="docs/historico/planejar.png" width="31%" alt="Planejamento com limites e gastos por categoria" />
 </p>
 
-[Comparar o código da primeira demonstração com a Fase 4.1](https://github.com/lhrangelis/meubolso-app/compare/primeira-demo...fase-4.1)
+### Fase 5
+
+[Cartões, análises e modo escuro](https://github.com/lhrangelis/meubolso-app/tree/20202d70e642fd088b7c09d5ef0379d8493d828f) · 22 de dezembro de 2026 · `fase-5`
+
+O painel passou a lembrar a preferência de tema. Em **Contas**, o usuário ganhou um formulário para cadastrar limite, fechamento e vencimento do cartão. Em **Dashboard → Análises**, passou a escolher as datas do período e consultar a renda comprometida.
+
+<p align="center">
+  <img src="docs/historico/fase-5/inicio.png" width="31%" alt="Início da Fase 5 com o tema escuro e lançamentos recentes" />
+  <img src="docs/historico/fase-5/cartao.png" width="31%" alt="Cadastro de cartão com limite, fechamento e vencimento" />
+  <img src="docs/historico/fase-5/analises.png" width="31%" alt="Dashboard com datas personalizadas e renda comprometida" />
+</p>
+
+### Fase 5.1
+
+[Simulação de compras e relatórios](https://github.com/lhrangelis/meubolso-app/tree/0e7267859ea5dfa27d138e541327b1f6a9eb7733) · 24 de dezembro de 2026 · `fase-5.1`
+
+**Uma compra de R$ 450 cabe no orçamento?** No Início, o usuário pode conferir o cálculo do valor disponível por dia. A simulação mostra quanto sobraria ao dividir a compra em três parcelas de R$ 150. Neste exemplo, o saldo previsto cai de R$ 15.231,20 para R$ 14.781,20 ao final da terceira parcela. A simulação só vira lançamento após confirmação.
+
+<p align="center">
+  <img src="docs/telas/fase-5.1/Calculo.png" width="31%" alt="Cálculo do valor diário com saldo livre, dias restantes e margem de gastos" />
+  <img src="docs/telas/fase-5.1/Simulacao.png" width="31%" alt="Comparação de saldos antes e depois de três parcelas de R$ 150" />
+  <img src="docs/telas/fase-5.1/Relatorios.png" width="31%" alt="Relatório anual e análise de um período personalizado no tema escuro" />
+</p>
+
+A aba **Análises** também ganhou um relatório anual e a opção de salvar o período em PDF. Veja no [README](README.md#funcionalidades) como importar movimentações e consultar os resultados.
+
+[Comparar a primeira demonstração com a Fase 5.1](https://github.com/lhrangelis/meubolso-app/compare/564256f57524f5cc3263142912f310041e2f72bf...0e7267859ea5dfa27d138e541327b1f6a9eb7733)
 
 ## Linha do tempo
 
-Em 21 de dezembro de 2026, o MeuBolso evoluiu de um formulário de despesas com saldo em memória para um aplicativo com contas pessoais, planejamento e projeções. A Fase 5.1 consolida os recursos testados no Android antes da integração bancária.
+Entre 21 e 24 de dezembro de 2026, o MeuBolso passou do registro de despesas em memória à simulação de compras, com contas pessoais e sincronização de lançamentos.
 
 O número de versão em `app.json` e `package.json` permaneceu em `1.0.0` durante essas etapas. As [tags do GitHub](https://github.com/lhrangelis/meubolso-app/tags) identificam retrospectivamente os marcos de desenvolvimento. Cada etapa com link abre o código daquele momento. A última coluna mostra as mudanças de cada commit.
 
@@ -58,25 +84,31 @@ O número de versão em `app.json` e `package.json` permaneceu em `1.0.0` durant
 | [Fase 4](https://github.com/lhrangelis/meubolso-app/tree/fase-4) | O Dashboard passou a comparar meses e estimar o saldo no fechamento. | [`a497704`](https://github.com/lhrangelis/meubolso-app/commit/a49770473b7c72a40dbcb415d59b094fc3fe01e0) |
 | [Fase 4.1 inicial](https://github.com/lhrangelis/meubolso-app/tree/fase-4.1-inicial) | O app adotou o nome MeuBolso e passou a calcular o histórico a partir da data de referência de cada conta. | [`536ab58`](https://github.com/lhrangelis/meubolso-app/commit/536ab5845128ce9379794156f07ac3ecafdd0109) |
 | [Fase 4.1 revisada](https://github.com/lhrangelis/meubolso-app/tree/fase-4.1) | O usuário passou a atualizar os dados sem sair da tela. A revisão também corrigiu o controle de inatividade e a validação de metas. | [`5890d39`](https://github.com/lhrangelis/meubolso-app/commit/5890d3909627fec24e51797efcb17aeb8515d297) |
-| [Fase 5.1](https://github.com/lhrangelis/meubolso-app/tree/0e72678) | Cartões, modo escuro, fila offline, espaços compartilhados e bloqueio por inatividade. | [0e72678](https://github.com/lhrangelis/meubolso-app/commit/0e72678) |
+| [Fase 5](https://github.com/lhrangelis/meubolso-app/tree/20202d70e642fd088b7c09d5ef0379d8493d828f) | A primeira etapa trouxe cartões, faturas, séries de lançamentos e análises. O modo escuro completou o marco. | [`727b457`](https://github.com/lhrangelis/meubolso-app/commit/727b4570eed25782300b469c5b2e5035591d9590) · [`20202d7`](https://github.com/lhrangelis/meubolso-app/commit/20202d70e642fd088b7c09d5ef0379d8493d828f) |
+| Organização do QA | Roteiros, evidências locais e relatórios passaram a ter pastas próprias. | [`78c0161`](https://github.com/lhrangelis/meubolso-app/commit/78c0161761a17ce2a7a293512cb640b24574c39b) |
+| [Fase 5.1](https://github.com/lhrangelis/meubolso-app/tree/0e7267859ea5dfa27d138e541327b1f6a9eb7733) | Simulação, tags, lançamentos offline e espaços compartilhados, seguidos da correção do bloqueio por inatividade. | [`4cb2c5e`](https://github.com/lhrangelis/meubolso-app/commit/4cb2c5e0a69fb975ab66047d59e8e46feaffcb3d) · [`0e72678`](https://github.com/lhrangelis/meubolso-app/commit/0e7267859ea5dfa27d138e541327b1f6a9eb7733) |
+| Aceite no Android | Registro do reteste da Fase 5.1 com o APK de QA. | [`df0852b`](https://github.com/lhrangelis/meubolso-app/commit/df0852b10dd8253f9e56c365413ce94525d45c2e) |
 
 ### Comparar etapas
 
-- [Da primeira demonstração à Fase 1](https://github.com/lhrangelis/meubolso-app/compare/primeira-demo...fase-1) — veja como o registro de despesas passou a alimentar o extrato e os gráficos.
-- [Da Fase 1 à Fase 2](https://github.com/lhrangelis/meubolso-app/compare/fase-1...fase-2) — acompanhe a introdução de autenticação, tabelas e políticas de acesso por usuário.
-- [Da Fase 4 à revisão da Fase 4.1](https://github.com/lhrangelis/meubolso-app/compare/fase-4...fase-4.1) — confira os ajustes de saldo histórico e os testes de inatividade.
+- [Da primeira demonstração à Fase 1](https://github.com/lhrangelis/meubolso-app/compare/primeira-demo...fase-1) - veja como o registro de despesas passou a alimentar o extrato e os gráficos.
+- [Da Fase 1 à Fase 2](https://github.com/lhrangelis/meubolso-app/compare/fase-1...fase-2) - acompanhe a introdução de autenticação, tabelas e políticas de acesso por usuário.
+- [Da Fase 4 à revisão da Fase 4.1](https://github.com/lhrangelis/meubolso-app/compare/fase-4...fase-4.1) - confira os ajustes de saldo histórico e os testes de inatividade.
+- [Da Fase 4.1 à Fase 5](https://github.com/lhrangelis/meubolso-app/compare/5890d3909627fec24e51797efcb17aeb8515d297...20202d70e642fd088b7c09d5ef0379d8493d828f) - cartões, arquivos, análises e temas.
+- [Da Fase 5 à Fase 5.1](https://github.com/lhrangelis/meubolso-app/compare/20202d70e642fd088b7c09d5ef0379d8493d828f...0e7267859ea5dfa27d138e541327b1f6a9eb7733) - simulação, fila de sincronização, relatórios e revisão de sessão.
 
 As notas abaixo detalham as fases da mais recente para a mais antiga.
 
 ## 24 de dezembro de 2026 · Fase 5.1
 
 - A versão reúne gestão de faturas, importação CSV e OFX, metas, relatórios, alertas e [lançamentos offline](docs/evolucao-local.md).
+- Após o [QA 04](docs/qa/QA_REPORT_04.md), a correção reforçou o bloqueio por inatividade. A tag `fase-5.1` aponta para o código do APK de QA, versão 1.0.0 (3).
 - O responsável pelo projeto concluiu os [testes no Android](docs/qa/CHECKLIST_ANDROID_0e72678.md) sem relatar problemas. Os 59 testes automatizados, o lint e a verificação de tipos passaram.
 - O Supabase de desenvolvimento já tinha as sete migrações do repositório. A conferência encontrou políticas de segurança por linha ativadas nas 15 tabelas do esquema financeiro.
 
-## 22 de dezembro de 2026 · Revisão local da branch features
+## 22 de dezembro de 2026 · Fase 5
 
-A [primeira rodada de evolução](docs/execucao/EXECUTION_LOG.md) trouxe contas e categorias personalizáveis, crédito e faturas, séries, arquivos, metas com histórico e análises.
+A [primeira rodada de evolução](docs/execucao/EXECUTION_LOG.md) trouxe contas e categorias personalizáveis, crédito e faturas, séries, arquivos, metas com histórico e análises. O modo escuro passou a guardar a preferência no aparelho ou navegador.
 
 ## 21 de dezembro de 2026 · Fase 4.1 revisada após testes no Android
 
