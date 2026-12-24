@@ -2,7 +2,7 @@
 
 Aplicativo de finanças pessoais para acompanhar saldos, registrar despesas e entender para onde vai o dinheiro. O projeto reúne uma interface em React Native e uma camada de persistência em PostgreSQL com Supabase Auth.
 
-**Fase 4.1 · Reteste aprovado no Moto G6 Plus (Android 9, Expo Go) · validação no iPhone pendente**
+**Fase 5.1 · Testes concluídos no Android · validação no iPhone pendente**
 
 [Histórico de versões](CHANGELOG.md) · [Tags no GitHub](https://github.com/lhrangelis/meubolso-app/tags) · [Comparar a primeira demonstração com a Fase 4.1](https://github.com/lhrangelis/meubolso-app/compare/primeira-demo...fase-4.1)
 
@@ -18,9 +18,9 @@ As imagens mostram a versão web em largura de celular com dados fictícios. As 
 
 Toque na lua ao lado da marca na tela de acesso ou no Início. Toque no sol para voltar ao tema claro. A preferência vale para o navegador ou aparelho, incluindo a demonstração. O primeiro acesso usa o tema claro.
 
-## Novidades locais na branch features
+## Recursos da versão atual
 
-O [registro de execução](docs/execucao/EXECUTION_LOG.md) reúne o roteiro de teste e as limitações. A demonstração inclui uma conta com evento de sincronização fictício. Nenhum banco foi conectado.
+O [registro de execução](docs/execucao/EXECUTION_LOG.md) reúne o roteiro de teste e as limitações. O [roteiro de reteste no Android](docs/qa/CHECKLIST_ANDROID_0e72678.md) cobre o APK de QA. A sincronização bancária da demonstração usa dados fictícios.
 
 - **Contas** permite arquivar, personalizar e cadastrar cartões. As faturas podem ser fechadas, reabertas antes do pagamento e baixadas integralmente.
 - **Adicionar** aceita categorias de receita ou despesa, regras por descrição, vencimentos, recorrências e parcelas.
@@ -77,7 +77,7 @@ Abra [localhost:3000](http://localhost:3000) e escolha **Explorar demonstração
 | Persistência | PostgreSQL, funções SQL e políticas por usuário |
 | Qualidade | TypeScript estrito, ESLint, Node Test Runner e PGlite |
 
-O modo pessoal começa com saldo zero. Depois da migração de fluxo local, os lançamentos podem ser salvos offline e enviados automaticamente ao reconectar. As demais alterações exigem conexão. Para consultar mudanças de outro dispositivo, atualize os dados. No celular, puxe a tela de consulta para baixo a partir do topo. Na web, use **Atualizar dados** no Início. O modo demonstração e o modo pessoal têm estados separados. A integração bancária via Meu Pluggy está no planejamento.
+O modo pessoal começa com saldo zero. Depois da migração de fluxo local, os lançamentos podem ser salvos offline e enviados automaticamente ao reconectar. As demais alterações exigem conexão. Para consultar mudanças de outro dispositivo, atualize os dados. No celular, puxe a tela de consulta para baixo a partir do topo. Na web, use **Atualizar dados** no Início. O modo demonstração e o modo pessoal têm estados separados. A integração bancária via Pluggy Passport está no planejamento.
 
 ## Documentação
 

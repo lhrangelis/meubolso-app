@@ -42,7 +42,7 @@ O Início reúne as contas e destaca quanto do limite de Alimentação já foi u
 
 ## Linha do tempo
 
-Em 21 de dezembro de 2026, o MeuBolso evoluiu de um formulário de despesas com saldo em memória para um aplicativo com contas pessoais, planejamento e projeções. A **Fase 4.1 revisada** é o marco atual.
+Em 21 de dezembro de 2026, o MeuBolso evoluiu de um formulário de despesas com saldo em memória para um aplicativo com contas pessoais, planejamento e projeções. A Fase 5.1 consolida os recursos testados no Android antes da integração bancária.
 
 O número de versão em `app.json` e `package.json` permaneceu em `1.0.0` durante essas etapas. As [tags do GitHub](https://github.com/lhrangelis/meubolso-app/tags) identificam retrospectivamente os marcos de desenvolvimento. Cada etapa com link abre o código daquele momento. A última coluna mostra as mudanças de cada commit.
 
@@ -58,6 +58,7 @@ O número de versão em `app.json` e `package.json` permaneceu em `1.0.0` durant
 | [Fase 4](https://github.com/lhrangelis/meubolso-app/tree/fase-4) | O Dashboard passou a comparar meses e estimar o saldo no fechamento. | [`a497704`](https://github.com/lhrangelis/meubolso-app/commit/a49770473b7c72a40dbcb415d59b094fc3fe01e0) |
 | [Fase 4.1 inicial](https://github.com/lhrangelis/meubolso-app/tree/fase-4.1-inicial) | O app adotou o nome MeuBolso e passou a calcular o histórico a partir da data de referência de cada conta. | [`536ab58`](https://github.com/lhrangelis/meubolso-app/commit/536ab5845128ce9379794156f07ac3ecafdd0109) |
 | [Fase 4.1 revisada](https://github.com/lhrangelis/meubolso-app/tree/fase-4.1) | O usuário passou a atualizar os dados sem sair da tela. A revisão também corrigiu o controle de inatividade e a validação de metas. | [`5890d39`](https://github.com/lhrangelis/meubolso-app/commit/5890d3909627fec24e51797efcb17aeb8515d297) |
+| [Fase 5.1](https://github.com/lhrangelis/meubolso-app/tree/0e72678) | Cartões, modo escuro, fila offline, espaços compartilhados e bloqueio por inatividade. | [0e72678](https://github.com/lhrangelis/meubolso-app/commit/0e72678) |
 
 ### Comparar etapas
 
@@ -66,6 +67,16 @@ O número de versão em `app.json` e `package.json` permaneceu em `1.0.0` durant
 - [Da Fase 4 à revisão da Fase 4.1](https://github.com/lhrangelis/meubolso-app/compare/fase-4...fase-4.1) — confira os ajustes de saldo histórico e os testes de inatividade.
 
 As notas abaixo detalham as fases da mais recente para a mais antiga.
+
+## 24 de dezembro de 2026 · Fase 5.1
+
+- A versão reúne gestão de faturas, importação CSV e OFX, metas, relatórios, alertas e [lançamentos offline](docs/evolucao-local.md).
+- O responsável pelo projeto concluiu os [testes no Android](docs/qa/CHECKLIST_ANDROID_0e72678.md) sem relatar problemas. Os 59 testes automatizados, o lint e a verificação de tipos passaram.
+- O Supabase de desenvolvimento já tinha as sete migrações do repositório. A conferência encontrou políticas de segurança por linha ativadas nas 15 tabelas do esquema financeiro.
+
+## 22 de dezembro de 2026 · Revisão local da branch features
+
+A [primeira rodada de evolução](docs/execucao/EXECUTION_LOG.md) trouxe contas e categorias personalizáveis, crédito e faturas, séries, arquivos, metas com histórico e análises.
 
 ## 21 de dezembro de 2026 · Fase 4.1 revisada após testes no Android
 
@@ -117,11 +128,6 @@ O responsável pelo projeto aprovou o reteste geral no Moto G6 Plus com Android 
 
 ## Próximos marcos planejados
 
-1. Concluir a validação de recuperação de acesso, sessões e biometria nos aparelhos físicos.
-2. Validar alterações concorrentes entre aparelhos e recuperação após falha de rede.
-3. Evoluir a integração bancária em ambiente de teste com dados sintéticos. Validar a disponibilidade do acesso pessoal do Meu Pluggy antes de conectar contas reais.
-4. Implementar conciliação e atualização bancária com credenciais mantidas exclusivamente no servidor.
-
-## 22 de dezembro de 2026 · Branch features em revisão local
-
-Contas e categorias personalizáveis, crédito e faturas, séries, arquivos, metas com histórico e análises. Consulte o [registro de execução](docs/execucao/EXECUTION_LOG.md) e aplique a quarta migração em desenvolvimento antes do modo pessoal. A Fase 4.1 permanece como referência do último aceite em dispositivo.
+1. Validar o aplicativo no iPhone e ampliar os testes de concorrência entre aparelhos.
+2. Testar a leitura de contas, saldos e até 90 dias de transações pela API pessoal da Pluggy em ambiente isolado.
+3. Implementar conciliação e atualização bancária com credenciais mantidas exclusivamente no servidor.
