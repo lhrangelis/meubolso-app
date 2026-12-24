@@ -20,7 +20,7 @@ Toque na lua ao lado da marca na tela de acesso ou no Início. Toque no sol para
 
 ## Novidades locais na branch features
 
-O [registro de execução](EXECUTION_LOG.md) reúne o roteiro de teste e as limitações. A demonstração inclui uma conta com evento de sincronização fictício. Nenhum banco foi conectado.
+O [registro de execução](docs/execucao/EXECUTION_LOG.md) reúne o roteiro de teste e as limitações. A demonstração inclui uma conta com evento de sincronização fictício. Nenhum banco foi conectado.
 
 - **Contas** permite arquivar, personalizar e cadastrar cartões. As faturas podem ser fechadas, reabertas antes do pagamento e baixadas integralmente.
 - **Adicionar** aceita categorias de receita ou despesa, regras por descrição, vencimentos, recorrências e parcelas.
@@ -81,6 +81,7 @@ O modo pessoal começa com saldo zero e exige conexão para salvar. A atualizaç
 
 ## Documentação
 
+- [Índice da documentação e relatórios de QA](docs/README.md)
 - [Instalação, Supabase, autenticação e dispositivos](docs/configuracao.md)
 - [Arquitetura, modelo de dados e regras financeiras](docs/arquitetura.md)
 - [Testes executados e roteiro de validação física](docs/testes.md)

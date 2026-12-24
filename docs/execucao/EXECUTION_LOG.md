@@ -15,8 +15,8 @@ Implementação local na branch **features**, sobre ee9f05d. Sem commit, push, s
 1. No PowerShell abra a pasta do projeto. Execute `git branch --show-current` e confira **features**. Com Node 24, execute `npm.cmd ci` se ainda não instalou as dependências desta versão.
 2. Execute `npm.cmd run preview`, abra [localhost:3000](http://localhost:3000) e escolha **Explorar demonstração**. Use somente dados fictícios. Recarregar restaura a amostra.
 3. Em **Contas**, confira o exemplo de sincronização da poupança e cadastre um cartão. Em **Adicionar**, crie uma categoria e uma regra, depois uma despesa parcelada. Em **Extrato → A pagar**, avance o mês. Volte a **Contas** para fechar, reabrir e registrar o pagamento. Esse registro não movimenta um banco real.
-4. Em **Planejar**, copie limites e atualize uma meta. Em **Dashboard → Análises**, altere as datas e confira renda, gastos e projeção. Siga os [casos de teste](docs/testes.md) para arquivos, privacidade e demais cenários.
-5. Para o modo pessoal, siga a [configuração](docs/configuracao.md) em um Supabase de teste. Aplique somente as migrações ausentes em ordem, incluindo a quarta. Para celular, encerre a prévia com Ctrl+C e execute `npm.cmd start`. Use cliente compatível com SDK 58 e os novos módulos.
+4. Em **Planejar**, copie limites e atualize uma meta. Em **Dashboard → Análises**, altere as datas e confira renda, gastos e projeção. Siga os [casos de teste](../testes.md) para arquivos, privacidade e demais cenários.
+5. Para o modo pessoal, siga a [configuração](../configuracao.md) em um Supabase de teste. Aplique somente as migrações ausentes em ordem, incluindo a quarta. Para celular, encerre a prévia com Ctrl+C e execute `npm.cmd start`. Use cliente compatível com SDK 58 e os novos módulos.
 6. Para reproduzir as verificações, execute `npm.cmd run typecheck`, `npm.cmd run lint`, `npm.cmd test`, `npx.cmd expo install --check`, `npx.cmd expo-doctor` e `npx.cmd expo export --platform all`.
 
 ## Revisão final
@@ -24,7 +24,7 @@ Implementação local na branch **features**, sobre ee9f05d. Sem commit, push, s
 - TypeScript e ESLint passaram. Testes passaram em 23/23, inclusive PostgreSQL em memória com quatro migrações e dois titulares. Expo Doctor aprovou 20/20 verificações, dependências compatíveis e exportações web, Android e iOS concluídas.
 - Na demonstração web, duas parcelas pendentes de R$ 50,01 e R$ 50,00 em meses consecutivos mantiveram o saldo de R$ 15.231,20. Após o teste refinei o cálculo de renda comprometida e acrescentei um teste para despesas recorrentes variáveis.
 - Conferir aparelhos físicos, seletor de arquivos, compartilhamento, biometria, dados reais anonimizados, conflitos em rede e o ambiente Supabase hospedado. Os alertas do npm registrados no módulo 3 continuam para revisão. A validação Expo verifica compatibilidade das versões.
-- Limites adotados incluem 120 ocorrências, 500 registros por arquivo, pagamento integral e confirmação manual das pendências. O histórico de sincronização é somente leitura, com evento fictício na amostra. Sem integração Pluggy. Veja [regras e hipóteses](docs/arquitetura.md).
+- Limites adotados incluem 120 ocorrências, 500 registros por arquivo, pagamento integral e confirmação manual das pendências. O histórico de sincronização é somente leitura, com evento fictício na amostra. Sem integração Pluggy. Veja [regras e hipóteses](../arquitetura.md).
 
 # Evolução local · features · 22/12/2026
 Base limpa. SDK 58, PostgreSQL via RPC, testes PGlite. Referência e saldo negativo existentes.

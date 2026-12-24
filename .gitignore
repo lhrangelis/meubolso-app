@@ -42,3 +42,7 @@ yarn-error.*
 .env*
 !.env.example
 supabase/.temp/
+
+# Evidências locais de QA
+/docs/qa/evidencias/
+/MeuBolso-QA*.zip
