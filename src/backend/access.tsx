@@ -423,8 +423,9 @@ export function Access({ children }: { children: ReactNode }) {
     };
   }, [resume, mode, user, exit]);
   useEffect(() => {
+    if (__DEV__) console.debug('[acesso]', mode, new Date().toISOString());
     if (mode !== 'private') return;
-    const { renew, lock, stop } = startInactivityTimer(() => {
+    const { renew, lock, stop, check } = startInactivityTimer(() => {
       if (protectedDevice.current) setMode('locked');
       else {
         show(
@@ -437,6 +438,7 @@ export function Access({ children }: { children: ReactNode }) {
     });
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'background') lock();
+      if (state === 'active') check();
     });
     renewTouch.current = renew;
     if (typeof document !== 'undefined') {
