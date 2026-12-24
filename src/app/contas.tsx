@@ -1,3 +1,4 @@
+import { Spaces } from '../spaces';
 import { CreditPanel } from '../credit';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
@@ -146,7 +147,7 @@ export default function Accounts() {
             change={(modality) => configure({ ...details, modality })}
           />
           <Appearance value={details} change={configure} />
-          {id && otherActive && (
+          {!!id && otherActive && (
             <LinkText
               label={
                 details.archived ? 'Reativar ao salvar' : 'Arquivar ao salvar'
@@ -203,6 +204,7 @@ export default function Accounts() {
           )}
           <Action plus label="Nova conta" press={() => start()} />
           {!hidden && <CreditPanel />}
+          {!hidden && <Spaces />}
           {accounts.map((a) => (
             <Card key={a.id}>
               <View style={s.spread}>

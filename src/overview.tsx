@@ -1,3 +1,4 @@
+import { Annual, Pdf } from './reports';
 import { useEffect, useState, useMemo } from 'react';
 import { Text, View } from 'react-native';
 import { monthly, type Monthly } from './backend/storage';
@@ -27,7 +28,15 @@ export function Overview({
 }) {
   const { s, color } = useTheme();
 
-  const { accounts, entries, amount, privateMode, revision } = useLedger();
+  const {
+    queued,
+    labels = [],
+    accounts,
+    entries,
+    amount,
+    privateMode,
+    revision,
+  } = useLedger();
   const year = Math.floor(month / 12) * 12;
   const [from, start] = useState(dateText(monthDate(month).getTime())),
     [to, end] = useState(dateText(monthDate(month + 1, 0).getTime()));
@@ -62,7 +71,7 @@ export function Overview({
   const annual = Array.from(
     { length: 12 },
     (_, i) =>
-      remote?.find((m) => m.month === year + i) ?? {
+      (queued ? undefined : remote?.find((m) => m.month === year + i)) ?? {
         month: year + i,
         ...totals(select(entries, year + i, account)),
       },
@@ -77,6 +86,25 @@ export function Overview({
   ];
   return (
     <>
+      <Annual year={year / 12} />
+      {summary && <Pdf title={from + ' a ' + to} rows={summary.rows} />}
+      {summary && !!labels.length && (
+        <Card>
+          <Text style={s.title}>Gastos por tag</Text>
+          <Text style={s.muted}>
+            Uma compra pode aparecer em mais de um grupo.
+          </Text>
+          {labels.map((l) => (
+            <Text key={l.id} style={s.body}>
+              #{l.name} ·{' '}
+              {amount(
+                totals(summary.rows.filter((e) => e.labels?.includes(l.id)))
+                  .spent,
+              )}
+            </Text>
+          ))}
+        </Card>
+      )}
       <Card>
         <Text style={s.title}>Período personalizado</Text>
         <Input

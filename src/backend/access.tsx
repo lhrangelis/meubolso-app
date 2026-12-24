@@ -1,4 +1,12 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { stopAlerts } from '../alerts';
+import type { ExitReason } from '../domain/notificationSetup';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { AppState, Text, TextInput, View, Pressable } from 'react-native';
 import {
   client,
@@ -302,8 +310,11 @@ export function Access({ children }: { children: ReactNode }) {
   >(mobile && client ? 'loading' : 'login');
   const renewTouch = useRef(() => {});
   const protectedDevice = useRef(false);
+  const [resume, reconnect] =
+    useState<Awaited<ReturnType<typeof restore>>>(null);
   const [error, show] = useState('');
-  async function exit() {
+  const exit = useCallback(async (reason: ExitReason = 'signOut') => {
+    reconnect(null);
     protectedDevice.current = false;
     identify(null);
     setMode('loading');
@@ -313,6 +324,10 @@ export function Access({ children }: { children: ReactNode }) {
       show('Não foi possível limpar o armazenamento protegido.');
     }
     try {
+      if (user)
+        await stopAlerts(user, reason).catch(() =>
+          show('Não foi possível cancelar os alertas.'),
+        );
       const response = await client?.auth.signOut({ scope: 'local' });
       if (response?.error) throw response.error;
     } catch {
@@ -322,11 +337,12 @@ export function Access({ children }: { children: ReactNode }) {
     } finally {
       setMode('login');
     }
-  }
+  }, [user]);
   async function enter(session: Session) {
     try {
       protectedDevice.current = await enrolled();
-      if (protectedDevice.current) await remember(session.refresh_token);
+      if (protectedDevice.current)
+        await remember(session.refresh_token, session.user.id);
       identify(session.user.id);
       show('');
       setMode('private');
@@ -348,13 +364,14 @@ export function Access({ children }: { children: ReactNode }) {
         return;
       }
       if (event === 'SIGNED_OUT') {
+        reconnect(null);
         protectedDevice.current = false;
         void remember(null).catch(() => show('Falha ao limpar sessão.'));
         identify(null);
         setMode((m) => (m === 'demo' ? m : 'login'));
       }
       if (event === 'TOKEN_REFRESHED' && session && protectedDevice.current)
-        void remember(session.refresh_token).catch(() =>
+        void remember(session.refresh_token, session.user.id).catch(() =>
           show('Falha ao atualizar sessão protegida.'),
         );
     });
@@ -364,7 +381,8 @@ export function Access({ children }: { children: ReactNode }) {
           if (!active) return;
           if (session) {
             protectedDevice.current = true;
-            identify(session.user.id);
+            identify(session.id);
+            reconnect(session);
             setMode('private');
           } else setMode('login');
         })
@@ -380,6 +398,31 @@ export function Access({ children }: { children: ReactNode }) {
     };
   }, []);
   useEffect(() => {
+    if (!resume?.retry || mode !== 'private' || user !== resume.id) return;
+    let active = true,
+      busy = false;
+    const connect = resume.retry;
+    const timer = setInterval(async () => {
+      if (busy) return;
+      busy = true;
+      try {
+        const session = await connect();
+        if (session && protectedDevice.current) reconnect(null);
+      } catch {
+        if (active) {
+          show('Entre novamente para sincronizar.');
+          await exit();
+        }
+      } finally {
+        busy = false;
+      }
+    }, 15000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [resume, mode, user, exit]);
+  useEffect(() => {
     if (mode !== 'private') return;
     const { renew, lock, stop } = startInactivityTimer(() => {
       if (protectedDevice.current) setMode('locked');
@@ -389,7 +432,7 @@ export function Access({ children }: { children: ReactNode }) {
             ? 'Para proteger seus dados, entre novamente. O desbloqueio biométrico não está disponível neste aparelho.'
             : 'Sessão encerrada por segurança. Entre novamente.',
         );
-        void exit();
+        void exit('inactivity');
       }
     });
     const sub = AppState.addEventListener('change', (state) => {
@@ -409,7 +452,7 @@ export function Access({ children }: { children: ReactNode }) {
         document.removeEventListener('keydown', renew);
       }
     };
-  }, [mode]);
+  }, [mode, exit]);
   if (mode === 'loading')
     return (
       <Page accessPage>
@@ -463,6 +506,7 @@ export function Access({ children }: { children: ReactNode }) {
       >
         <LedgerProvider
           key={user ?? 'demo'}
+          owner={user ?? ''}
           locked={locked}
           privateMode={mode === 'private' || locked}
           leave={() => {

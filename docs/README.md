@@ -8,13 +8,13 @@
 | --- | --- |
 | Executar o app e configurar o Supabase | [Configuração e acesso](configuracao.md) |
 | Entender os cálculos e o modelo de dados | [Arquitetura e regras financeiras](arquitetura.md) |
-| Acompanhar as mudanças na branch `features` | [Primeira etapa](execucao/EXECUTION_LOG.md) · [Segunda etapa](execucao/EXECUTION_LOG2.md) · Recursos e limitações (local, `docs/evolucao-local.md`) |
+| Acompanhar as mudanças na branch `features` | [Primeira etapa](execucao/EXECUTION_LOG.md) · [Segunda etapa](execucao/EXECUTION_LOG2.md) · [Recursos e limitações](evolucao-local.md) |
 
 ## Testes e validação
 
 Execute `npm.cmd test` na raiz para rodar a [suíte automatizada](../tests/). O [registro de testes](testes.md) reúne os resultados das fases anteriores e os cenários de validação manual.
 
-Para testar no Android, consulte os perfis de build e APKs (local, `docs/build-qa-android.md`), prepare o ambiente de QA (local, `docs/supabase-qa.md`) e siga o checklist do aparelho (local, `docs/checklist-android.md`) junto com o roteiro da rodada.
+Para testar no Android, consulte os [perfis de build e APKs](build-qa-android.md), prepare o [ambiente de QA](supabase-qa.md) e siga o [checklist do aparelho](checklist-android.md) junto com o roteiro da rodada.
 
 | Rodada | Roteiro | Resultado | Correções |
 | --- | --- | --- | --- |

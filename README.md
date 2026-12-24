@@ -28,7 +28,7 @@ O [registro de execução](docs/execucao/EXECUTION_LOG.md) reúne o roteiro de t
 - **Planejar** copia limites, alerta sobre o consumo e registra o histórico e o prazo das metas.
 - **Dashboard → Análises** oferece período personalizado, comparações, patrimônio e previsão de caixa.
 
-Para a conta pessoal, aplique a [quarta migração](supabase/migrations/20261222042408_evolucao.sql) conforme a [configuração](docs/configuracao.md). As capturas e o aceite da Fase 4.1 abaixo correspondem à versão anterior.
+O projeto Supabase de desenvolvimento está atualizado com as sete migrações. Consulte a [configuração](docs/configuracao.md) e o [roteiro de acesso para QA](docs/supabase-qa.md). As capturas e o aceite da Fase 4.1 abaixo correspondem à versão anterior.
 
 ## Referência dos saldos
 
@@ -77,11 +77,12 @@ Abra [localhost:3000](http://localhost:3000) e escolha **Explorar demonstração
 | Persistência | PostgreSQL, funções SQL e políticas por usuário |
 | Qualidade | TypeScript estrito, ESLint, Node Test Runner e PGlite |
 
-O modo pessoal começa com saldo zero e exige conexão para salvar. A atualização entre dispositivos é manual. No celular, puxe a tela de consulta para baixo a partir do topo. Na web, use **Atualizar dados** no Início. O modo demonstração e o modo pessoal têm estados separados. A integração bancária via Meu Pluggy está no planejamento.
+O modo pessoal começa com saldo zero. Depois da migração de fluxo local, os lançamentos podem ser salvos offline e enviados automaticamente ao reconectar. As demais alterações exigem conexão. Para consultar mudanças de outro dispositivo, atualize os dados. No celular, puxe a tela de consulta para baixo a partir do topo. Na web, use **Atualizar dados** no Início. O modo demonstração e o modo pessoal têm estados separados. A integração bancária via Meu Pluggy está no planejamento.
 
 ## Documentação
 
 - [Índice da documentação e relatórios de QA](docs/README.md)
+- [Segunda rodada local, regras de cálculo, alertas e espaços compartilhados](docs/evolucao-local.md)
 - [Instalação, Supabase, autenticação e dispositivos](docs/configuracao.md)
 - [Arquitetura, modelo de dados e regras financeiras](docs/arquitetura.md)
 - [Testes executados e roteiro de validação física](docs/testes.md)
@@ -96,6 +97,6 @@ npm.cmd test
 npx.cmd expo export --platform all
 ```
 
-Os 28 testes cobrem cálculos financeiros, inatividade e persistência em PostgreSQL local em memória. A suíte dispensa credenciais. A exportação verifica os pacotes JavaScript para Android, iOS e web. A instalação e a execução em aparelhos são verificadas separadamente.
+Os testes cobrem cálculos financeiros, inatividade e persistência em PostgreSQL local em memória. A suíte dispensa credenciais. A exportação verifica os pacotes JavaScript para Android, iOS e web. A instalação e a execução em aparelhos são verificadas separadamente.
 
 Projeto de portfólio de [lhrangelis](https://github.com/lhrangelis). Consulte a [licença incluída no projeto](LICENSE).

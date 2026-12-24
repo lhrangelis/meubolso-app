@@ -1,3 +1,4 @@
+import { useLocalSearchParams } from 'expo-router';
 import { Overview } from '../overview';
 import { useState } from 'react';
 import { View, Pressable, Text } from 'react-native';
@@ -69,6 +70,9 @@ export default function Dashboard() {
     hidden,
     amount,
   } = useLedger();
+  const { week } = useLocalSearchParams<{ week?: string }>();
+  const now = new Date(),
+    start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6);
   const [month, change] = useState(current());
   const [account, pick] = useState('');
   const [view, tab] = useState('Fluxo');
@@ -89,6 +93,20 @@ export default function Dashboard() {
   const circ = 2 * Math.PI * 52;
   return (
     <Page title="Dashboard" allowRefresh>
+      {!hidden && week === '1' && (
+        <Card>
+          <Text style={s.label}>Últimos 7 dias · todas as contas</Text>
+          <Text style={s.amount}>
+            {amount(
+              totals(
+                entries.filter(
+                  (e) => e.at >= start.getTime() && e.at <= now.getTime(),
+                ),
+              ).spent,
+            )}
+          </Text>
+        </Card>
+      )}
       <Period month={month} change={change} />
       <AccountPicker id={account} change={pick} all />
       {!hidden && (

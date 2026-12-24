@@ -1,5 +1,5 @@
 import 'react-native-url-polyfill/auto';
-import { createClient } from '@supabase/supabase-js';
+import { createClient, isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import * as Local from 'expo-local-authentication';
@@ -53,21 +53,40 @@ export const unlock = async () =>
       disableDeviceFallback: legacyAndroid,
     })
   ).success;
-export async function remember(token: string | null) {
+export async function remember(token: string | null, owner?: string) {
   if (!mobile) return;
   if (token)
-    await SecureStore.setItemAsync(tokenKey, token, {
-      keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
-    });
+    await SecureStore.setItemAsync(
+      tokenKey,
+      owner ? JSON.stringify({ owner, token }) : token,
+      {
+        keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+      },
+    );
   else await SecureStore.deleteItemAsync(tokenKey);
 }
 export async function restore() {
   if (!client || !mobile || !(await enrolled())) return null;
-  const refresh_token = await SecureStore.getItemAsync(tokenKey);
-  if (!refresh_token) return null;
+  const raw = await SecureStore.getItemAsync(tokenKey);
+  if (!raw) return null;
   if (!(await unlock())) throw Error('locked');
-  const { data, error } = await client.auth.refreshSession({ refresh_token });
-  if (error || !data.session) throw Error('expired');
-  await remember(data.session.refresh_token);
-  return data.session;
+  const { owner, token }: { owner?: string; token: string } = raw.startsWith(
+    '{',
+  )
+    ? JSON.parse(raw)
+    : { token: raw };
+  async function connect() {
+    if (!client) throw Error('expired');
+    const { data, error } = await client.auth.refreshSession({
+      refresh_token: token,
+    });
+    if (error && isAuthRetryableFetchError(error) && owner) return null;
+    if (error || !data.session || (owner && owner !== data.session.user.id))
+      throw Error('expired');
+    return data.session;
+  }
+  const session = await connect();
+  if (session) await remember(session.refresh_token, session.user.id);
+  if (!session && !owner) throw Error('expired');
+  return { id: session?.user.id ?? owner!, retry: session ? null : connect };
 }

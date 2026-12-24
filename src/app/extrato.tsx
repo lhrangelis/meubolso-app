@@ -1,8 +1,10 @@
+import { Pdf } from '../reports';
 import { Files } from '../files';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import {
+  pendingRows,
   normalize,
   current,
   monthOf,
@@ -30,7 +32,8 @@ export default function Statement() {
     account?: string;
     category?: string;
   }>();
-  const { entries, amount, tags, set, hidden } = useLedger();
+  const [label, tagFilter] = useState('');
+  const { labels = [], entries, amount, tags, set, hidden } = useLedger();
   const [month, change] = useState(Number(params.month) || current());
   const [account, pick] = useState(params.account || '');
   const [category, choose] = useState(params.category || '');
@@ -56,6 +59,7 @@ export default function Statement() {
     )
     .filter(
       (e) =>
+        (!label || e.labels?.includes(label)) &&
         (kind === 'Todos' || e.kind === kind) &&
         (!category ||
           e.category === category ||
@@ -63,9 +67,16 @@ export default function Statement() {
         normalize(e.title).includes(normalize(text)),
     );
   const chosen = rows.filter(
-    (e) => ids.includes(e.id) && !e.closed && e.kind !== 'Transferência',
+    (e) =>
+      ids.includes(e.id) &&
+      !e.closed &&
+      !e.payments?.length &&
+      e.kind !== 'Transferência',
   );
-  const { income, spent } = totals(rows);
+  const filtered = ['Tudo', 'Efetivados'].includes(status)
+    ? rows
+    : pendingRows(rows);
+  const { income, spent } = totals(filtered);
   return (
     <Page allowRefresh title="Extrato" from={account}>
       <Period
@@ -87,7 +98,12 @@ export default function Statement() {
           press={() => expand(!files)}
         />
       )}
-      {!hidden && files && <Files rows={rows} />}
+      {!hidden && files && (
+        <>
+          <Pdf title={'Extrato · ' + status} rows={filtered} />
+          <Files rows={rows} />
+        </>
+      )}
       <Input
         label="Buscar por descrição"
         value={text}
@@ -109,6 +125,7 @@ export default function Statement() {
           label="Limpar"
           press={() => {
             filter('Tudo');
+            tagFilter('');
             search('');
             pick('');
             choose('');
@@ -119,6 +136,19 @@ export default function Statement() {
       </View>
       {filters && (
         <>
+          {!!labels.length && (
+            <Choices
+              items={['Todas as tags', ...labels.map((l) => '#' + l.name)]}
+              value={
+                label
+                  ? '#' + labels.find((l) => l.id === label)?.name
+                  : 'Todas as tags'
+              }
+              change={(v) =>
+                tagFilter(labels.find((l) => '#' + l.name === v)?.id || '')
+              }
+            />
+          )}
           <AccountPicker id={account} change={pick} all />
           <Choices
             items={['Todos', 'Receita', 'Despesa', 'Transferência']}
@@ -198,6 +228,7 @@ export default function Statement() {
             .filter(
               (e) =>
                 !e.closed &&
+                !e.payments?.length &&
                 e.kind !== 'Transferência' &&
                 (!chosen.length || e.kind === chosen[0].kind),
             )

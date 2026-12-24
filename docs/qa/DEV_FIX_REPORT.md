@@ -1,6 +1,6 @@
 # MeuBolso · Correções pós-QA
 
-> Atualização posterior em 23/12/2026 — configuração do Supabase e liberação de P03 no ambiente de desenvolvimento (local, `docs/supabase-qa.md`). As pendências abaixo refletem o diagnóstico anterior à configuração.
+> Atualização posterior em 23/12/2026 — [configuração do Supabase e liberação de P03 no ambiente de desenvolvimento](../supabase-qa.md). As pendências abaixo refletem o diagnóstico anterior à configuração.
 
 23/12/2026 · branch `features` · árvore local com alterações anteriores preservadas. Comparação com [QA original](QA_REPORT.md). Sem commit, push, alteração de banco ou envio de documentos a terceiros.
 

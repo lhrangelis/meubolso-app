@@ -1,6 +1,38 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  exclusive,
+  finishImport,
+  processing,
+  step,
+  shareFile,
+  retention,
+} from '../src/domain/transfers.ts';
+import {
+  financeChannel,
+  belongsToOtherAccount,
+  preserveLocalAlerts,
+  alertStep,
+  AlertSetupError,
+} from '../src/domain/notificationSetup.ts';
+import {
+  advancePreview,
+  paymentError,
+  closedInvoiceMessage,
+  roomText,
+  consumption,
+  hasDuplicates,
+  dailyRoom,
+  pace,
+  radar,
+  simulate,
+  queueEntries,
+  annualReport,
+  reportHtml,
+  calendarAlerts,
+  available,
+  settle,
+  outstanding,
   overview,
   threshold,
   suggested,
@@ -364,4 +396,434 @@ test('recorrência variável não é fixa, fatura recorrente conta uma vez', () 
   assert.equal(data.recurring.length, 3);
   assert.equal(data.committed, 1000);
   assert.throws(() => parseStatement('10/10/2026,Café,-15,50', 'a', [], []));
+});
+
+test('pagamento parcial e crédito recompõem limite sem criar receita', () => {
+  const day = '2026-12-22',
+    a = { id: 'a', opening: 1000 };
+  const entry = {
+    id: 'x',
+    account: 'a',
+    kind: 'Despesa',
+    at: new Date(day).getTime(),
+    card: 'k',
+    pending: true,
+    cents: 500,
+    bill: day,
+  };
+  const partial = settle([entry], [entry], 150, 50, day);
+  assert.equal(balance(a, partial), 850);
+  assert.equal(available({ id: 'k', ceiling: 1000 }, partial), 700);
+  assert.equal(outstanding(partial[0]), 300);
+  assert.equal(totals(partial).spent, 450);
+  assert.equal(totals(partial).income, 0);
+  assert.throws(() => settle(partial, partial, 301, 0, day));
+  const paid = settle(partial, partial, 300, 0, day);
+  assert.equal(balance(a, paid), 550);
+  assert.equal(outstanding(paid[0]), 0);
+});
+
+const today = new Date(2026, 0, 10).getTime();
+const fixed = {
+  id: 'x',
+  account: 'a',
+  kind: 'Despesa',
+  title: 'Fibra',
+  category: 'Casa',
+  cents: 100,
+  at: today,
+  pending: true,
+};
+test('Livre por dia desconta cartão parcial, conta e reserva uma vez', () => {
+  const room = dailyRoom(
+    1000,
+    [
+      fixed,
+      { ...fixed, card: 'k', applied: 50 },
+      {
+        ...fixed,
+        kind: 'Receita',
+        series: 'Mensal',
+        at: new Date(2026, 0, 15).getTime(),
+      },
+    ],
+    [
+      { saved: 100, account: 'a' },
+      { saved: 80, archived: true, account: 'a' },
+    ],
+    today,
+  );
+  assert.equal(room.daily, 150);
+  assert.equal(dailyRoom(0, [fixed], [], today).days, 22);
+});
+test('Ritmo mensal respeita margem e projeta esgotamento', () => {
+  assert.equal(pace(50, 100, 10, today).end, 20);
+  assert.equal(pace(40, 100, 10, today).fast, false);
+  assert.equal(pace(40, 100, 5, today).fast, true);
+});
+test('Radar exige três meses anteriores e ignora parcelas', () => {
+  const past = [1, 2, 3].map((i) => ({
+    ...fixed,
+    at: new Date(2026, -i, 1).getTime(),
+  }));
+  assert.equal(
+    radar([...past, { ...fixed, cents: 110 }], today)[0].increase,
+    10,
+  );
+  assert.equal(
+    radar([...past, { ...fixed, cents: 110, series: 'Parcelado' }], today)
+      .length,
+    0,
+  );
+});
+test('Simulação não altera o extrato e acumula compromissos', () => {
+  const entries = Object.freeze([fixed]);
+  const result = simulate(
+    [{ id: 'a', opening: 150 }],
+    entries,
+    [{ ...fixed, at: new Date(2026, 1, 2).getTime() }],
+    today,
+  );
+  assert.equal(result.length, 6);
+  assert.equal(result[1].before, 50);
+  assert.equal(result[1].cash, -50);
+  assert.ok(result[1].high);
+});
+
+test('Fechamento por banco considera a data do caixa e ignora contas futuras', () => {
+  const year = annualReport(
+    [
+      { id: 'a', institution: 'Banco', opening: 500 },
+      { id: 'b', institution: 'Banco', opening: 50 },
+      { id: 'x', opening: 1000, opened: '2027-01-01' },
+    ],
+    [
+      { ...fixed, pending: false },
+      { ...fixed, pending: false, paid: '2027-01-05', card: 'k' },
+    ],
+    2026,
+    new Date(2027, 0, 6).getTime(),
+  );
+  assert.deepEqual(year.banks, [['Banco', 450]]);
+  assert.equal(year.wealth.length, 12);
+  assert.equal(year.wealth[11].net, 350);
+  assert.equal(year.complete, true);
+});
+test('PDF escapa dados do usuário', () => {
+  const html = reportHtml('A&B', [{ ...fixed, title: '<script>1</script>' }]);
+  assert.ok(html.includes('A&amp;B'));
+  assert.ok(!html.includes('<script>'));
+});
+test('Alertas deduplicam cartão por ciclo e respeitam calendário e preferências', () => {
+  const c = { id: 'k', closing: 31, due: 5 },
+    purchase = { ...fixed, card: 'k', bill: '2026-03-05' };
+  const tasks = calendarAlerts(
+    [purchase, purchase, { ...fixed, at: new Date(2026, 1, 20).getTime() }],
+    [c],
+    ['bill', 'close', 'due'],
+    today,
+  );
+  assert.deepEqual(
+    tasks.map((t) => t.kind),
+    ['bill', 'close', 'due'],
+  );
+  assert.equal(new Date(tasks[1].at).getDate(), 28);
+  assert.equal(new Date(tasks[0].at).getDate(), 19);
+  assert.equal(
+    new Date(calendarAlerts([], [], ['week'], today)[0].at).getDay(),
+    1,
+  );
+  assert.equal(calendarAlerts([fixed], [], [], today).length, 0);
+});
+
+test('Fila conserva criação, edição e exclusão após reinício e ignora faturas', () => {
+  const before = { revision: 7, data: { labels: [], entries: [] } };
+  const first = queueEntries(
+    before,
+    { ...before.data, entries: [fixed] },
+    () => 'one',
+  );
+  const later = JSON.parse(JSON.stringify(first));
+  const second = queueEntries(
+    later,
+    { ...later.data, entries: [{ ...fixed, cents: 200 }] },
+    () => 'two',
+  );
+  const last = queueEntries(
+    second,
+    { ...second.data, entries: [] },
+    () => 'three',
+  );
+  assert.deepEqual(
+    last.queue.map((q) => q.token),
+    ['one', 'two', 'three'],
+  );
+  assert.equal(last.queue[1].ops[0].row.cents, 200);
+  assert.equal(last.queue[2].ops[0].remove, true);
+  assert.equal(last.revision, 7);
+  assert.equal(
+    queueEntries(
+      first,
+      { ...first.data, entries: [{ ...fixed, closed: true }] },
+      () => 'x',
+    ),
+    null,
+  );
+});
+
+const qaCsv =
+  'Data;Descrição;Valor\n21/12/2026;Café;-12,34\n22/12/2026;Bônus;23,45';
+const qaOfx =
+  '<OFX><BANKTRANLIST><STMTTRN><DTPOSTED>20261220<TRNAMT>-4.56<NAME>Pão</STMTTRN><STMTTRN><DTPOSTED>20261219<TRNAMT>7.89<NAME>Crédito</STMTTRN></BANKTRANLIST></OFX>';
+
+test('R01 · prévia, revalidação, acentos e ida e volta do CSV', () => {
+  const entries = [];
+  const parse = (text) => parseStatement(text, 'a', entries, []);
+  const csv = parse(qaCsv);
+  assert.equal(entries.length, 0);
+  const rows = [...csv.rows, ...parse(qaOfx).rows];
+  assert.equal(totals(rows).result, 1444);
+  assert.deepEqual(
+    rows.map((e) => e.title),
+    ['Café', 'Bônus', 'Pão', 'Crédito'],
+  );
+  assert.equal(calendarDay(rows[0].at), '2026-12-21');
+  assert.equal(hasDuplicates(rows, entries), false);
+  assert.equal(hasDuplicates(rows, [rows[1]]), true);
+  assert.equal(parse(qaCsv + '\n21/12/2026;Café;-12,34').duplicates, 1);
+  const exported = report(rows);
+  assert.equal(totals(parse(exported).rows).result, 1444);
+  entries.push(...rows);
+  assert.equal(parse(exported).duplicates, 4);
+  for (const invalid of [
+    '',
+    '   ',
+    'Data;Descrição;Valor',
+    '31/02/2026;A;-1',
+    '<OFX><STMTTRN>',
+    '21/12/2026;A;1.2345',
+  ])
+    assert.throws(() => parse(invalid));
+});
+
+test('R02–R04 · seleção, período vazio, 55 linhas e Itaú', () => {
+  const rows = parseStatement(qaCsv, 'a', [], []).rows.map((e) => ({
+    ...e,
+    labels: ['x'],
+  }));
+  const all = [...rows, { ...rows[0], title: 'Controle', labels: [] }];
+  const html = reportHtml(
+    'Ação',
+    all.filter((e) => e.labels.includes('x')),
+  );
+  assert.match(html, /11,11/);
+  assert.doesNotMatch(html, /Controle/);
+  assert.match(reportHtml('Vazio', []), /Sem lançamentos/);
+  assert.equal(
+    reportHtml('Ano', Array(55).fill(rows[0])).match(/Café/g).length,
+    55,
+  );
+  const annual = annualReport(
+    [{ id: 'a', institution: 'Itaú', opening: 100000, opened: '2025-01-01' }],
+    [10000, 5000].map((cents, i) => ({
+      ...rows[0],
+      pending: false,
+      at: new Date(2025, 11, 31 + i).getTime(),
+      cents,
+    })),
+    2025,
+    new Date(2026, 0, 2).getTime(),
+  );
+  assert.equal(totals(annual.rows).spent, 10000);
+  assert.deepEqual(annual.banks, [['Itaú', 90000]]);
+  assert.deepEqual(
+    annual.wealth.map((m) => m.net),
+    [...Array(11).fill(100000), 90000],
+  );
+});
+
+test('Falhas de módulos não expõem a exceção e removem o arquivo se o envio falhar', async () => {
+  const fail = async () => {
+    throw Error('Missing READ permission');
+  };
+  await assert.rejects(step('read', fail), /acessar o arquivo selecionado/);
+  await assert.rejects(step('pick', fail), /selecionar o arquivo/);
+  await assert.rejects(
+    step('save', async () => {
+      throw Error('Network request failed');
+    }),
+    /conexão/,
+  );
+  const available = async () => true;
+  await assert.rejects(
+    shareFile(() => step('pdf', fail), available, fail),
+    /gerar o relatório/,
+  );
+  await assert.rejects(
+    shareFile(fail, async () => false, fail),
+    /aplicativo compatível/,
+  );
+  let removed = 0;
+  const prepare = async () => ({
+    uri: 'file:///qa.pdf',
+    remove: () => removed++,
+  });
+  await assert.rejects(shareFile(prepare, available, fail), /compartilhá-lo/);
+  assert.equal(removed, 1);
+});
+
+test('Cancelar o compartilhamento libera a interface e adia a remoção', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let removed = false;
+  await exclusive(async () => {
+    assert.ok(processing());
+    await exclusive(async () => assert.fail('segunda operação'));
+    await shareFile(
+      async () => ({
+        uri: 'qa',
+        remove: () => {
+          removed = true;
+        },
+      }),
+      async () => true,
+      async () => {},
+    );
+  });
+  assert.equal(processing(), false);
+  assert.equal(removed, false);
+  t.mock.timers.tick(retention);
+  assert.ok(removed);
+  await assert.rejects(
+    exclusive(async () => {
+      throw Error();
+    }),
+  );
+  assert.equal(processing(), false);
+});
+
+test('Faturas · mensagens e próxima data sem remanejar a compra', () => {
+  assert.match(paymentError('Pagar', 4000, 4100, 0), /pagamento.*40,00/);
+  assert.match(paymentError('Estorno', 4000, 0, 4100), /estorno.*40,00/);
+  assert.match(paymentError('Pagar', 4000, null, 0), /maior que zero/);
+  assert.match(paymentError('Antecipar', 4000, -100, 4100), /desconto/);
+  assert.equal(paymentError('Pagar', 4000, 4000, 0), '');
+  const card = { id: 'c', closing: 25, due: 5 };
+  const items = schedule(
+    { ...fixed, at: new Date(2026, 11, 23).getTime() },
+    '',
+    1,
+    card,
+  );
+  const closed = [{ ...items[0], closed: true, pending: false }];
+  assert.match(
+    closedInvoiceMessage(items, closed, card),
+    /05\/01\/2027.*26\/12\/2026/,
+  );
+  assert.equal(items[0].bill, '2027-01-05');
+  assert.equal(closedInvoiceMessage(items, [], card), '');
+});
+
+test('Consumo independe do ritmo e déficit nunca aparece como dinheiro livre', () => {
+  const now = new Date(2026, 11, 23).getTime();
+  assert.match(consumption('Alimentação', 8400, 10000), /84%/);
+  assert.match(consumption('Alimentação', 10500, 10000), /5,00/);
+  assert.equal(pace(8400, 10000, 5, now).fast, true);
+  assert.equal(pace(8400, 10000, 15, now).fast, false);
+  assert.match(roomText(-10000, 5, now), /déficit previsto.*100,00/);
+  assert.match(roomText(0, 5, now), /comprometido/);
+  assert.match(roomText(100, 5, now), /livres/);
+});
+
+test('QA02-01 · segundo toque após a gravação não inicia outro arquivo', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let saves = 0;
+  let shares = 0;
+  const pending = exclusive(() =>
+    finishImport(async () => {
+      saves++;
+      return true;
+    }),
+  );
+  await Promise.resolve();
+  t.mock.timers.tick(300);
+  await exclusive(async () => {
+    shares++;
+  });
+  assert.equal(saves, 1);
+  assert.equal(shares, 0);
+  assert.ok(processing());
+  t.mock.timers.tick(250);
+  await pending;
+  await exclusive(async () => {
+    shares++;
+  });
+  assert.equal(shares, 1);
+  await assert.rejects(
+    exclusive(() => finishImport(async () => false)),
+    /importar/,
+  );
+  assert.equal(processing(), false);
+});
+
+test('QA03-BG · apenas a saída automática preserva avisos locais', () => {
+  assert.equal(preserveLocalAlerts('inactivity', false), true);
+  assert.equal(preserveLocalAlerts('signOut', false), false);
+  assert.equal(preserveLocalAlerts('signOut', true), false);
+  assert.equal(preserveLocalAlerts('inactivity', true), false);
+});
+
+test('QA03-BG · troca de titular remove só os avisos financeiros alheios', () => {
+  for (const kind of ['bill', 'close', 'due', 'week']) {
+    assert.equal(belongsToOtherAccount({ owner: 'C', kind }, 'B'), true);
+    assert.equal(belongsToOtherAccount({ owner: 'C', kind }, 'C'), false);
+  }
+  assert.equal(belongsToOtherAccount(undefined, 'B'), false);
+  assert.equal(belongsToOtherAccount({ owner: 'C', kind: 'other' }, 'B'), false);
+});
+
+test('QA02-02 · Android com canal próprio e Expo Go com canal padrão', () => {
+  assert.equal(financeChannel(true, 28, true), undefined);
+  assert.equal(financeChannel(true, 28, false), 'finance');
+  assert.equal(financeChannel(true, 35, false), 'finance');
+  assert.equal(financeChannel(true, 25, false), undefined);
+  assert.equal(financeChannel(false, 18, false), undefined);
+});
+
+test('QA02-02 · falhas locais e remotas têm orientações distintas e sem detalhes internos', async () => {
+  for (const [stage, match] of Object.entries({
+    channel: /canal/,
+    permission: /Permita/,
+    schedule: /agenda/,
+    preferences: /preferências/,
+    remote: /remotos/,
+  })) {
+    await assert.rejects(
+      alertStep(stage, async () => {
+        throw Error('native failure');
+      }),
+      (e) => {
+        assert.ok(e instanceof AlertSetupError);
+        assert.match(e.message, match);
+        assert.doesNotMatch(e.message, /native failure/);
+        if (stage !== 'remote')
+          assert.doesNotMatch(e.message, /remoto|servidor|conexão|EAS/);
+        return true;
+      },
+    );
+  }
+});
+
+test('QA02-03 · prévia acompanha seleção, validade e correção imediata do desconto', () => {
+  for (const value of ['201', '-1', 'abc', '1,111']) {
+    const { cash, credit } = advancePreview(20000, value);
+    assert.equal(cash, null);
+    assert.match(paymentError('Antecipar', 20000, cash, credit), /desconto/);
+  }
+  assert.equal(advancePreview(0, '').cash, null);
+  assert.equal(advancePreview(10000, '101').cash, null);
+  assert.equal(advancePreview(20000, '200').cash, 0);
+  assert.equal(advancePreview(20000, '').cash, 20000);
+  const { cash, credit } = advancePreview(20000, '10');
+  assert.equal(cash, 19000);
+  assert.equal(paymentError('Antecipar', 20000, cash, credit), '');
 });

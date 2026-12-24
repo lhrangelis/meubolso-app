@@ -51,3 +51,8 @@ Typecheck, lint, 22/22 testes e exportação Android, iOS e web passaram. Valida
 
 ## Ajuste de acesso pessoal
 Configuração local restaurada fora do Git. O Supabase conectado contém as três migrações da Fase 4.1. Em src/backend/storage.ts, src/state/ledger.tsx, src/shared.tsx e src/category-editor.tsx, o cliente passou a permitir a leitura anterior e avisar antes de gravações incompatíveis. Nenhum script aplicado no serviço remoto.
+
+## Segunda rodada · 22/12/2026
+Escopo recebido 1, 2 e 4. Não há requisitos para 3 e 5. Manter o banco publicado intocado. Estorno abate dívida até zerar, sem gerar receita. A fila só assume lançamentos quando há suporte a recibos. Indicadores derivados em centavos no domínio compartilhado para funcionar também offline. Considerar todas as despesas pendentes por prudência e alertar acima de 80% da renda prevista na simulação.
+
+Espaços usam vínculo revogável e visibilidade de resumos, sem dar a terceiros acesso ao razão pessoal. O convite fica associado ao e-mail confirmado. O administrador escolhe enviar o aviso no cliente de e-mail. A notificação semanal não exibe valores na tela bloqueada. Despacho remoto pelo servidor em processo separado, sem chave privilegiada no cliente. O PDF de período respeita o filtro e o anual consolida todos os bancos. A abertura offline usa o desbloqueio local apenas quando o provedor sinaliza falha temporária e existe identidade protegida. Mantidos acesso online de primeira utilização e isolamento da demonstração.

@@ -14,8 +14,8 @@ Use Node.js 24 com npm e execute `npm.cmd ci` na raiz do repositório. O arquivo
 
 ## Habilitar o modo pessoal em uma nova instalação
 
-1. Crie um projeto Supabase de desenvolvimento. Para o projeto original, as três migrações já foram aplicadas.
-2. Em um banco vazio, execute uma vez a [migração inicial](../supabase/migrations/20261221144210_financas_initial.sql), a [migração de categorias](../supabase/migrations/20261221165404_categorias_pessoais.sql) e a [migração de referência e planejamento](../supabase/migrations/20261221200814_referencia_e_planejamento.sql) no SQL Editor, nessa ordem. Os scripts dependem de Supabase Auth. Mantenha o esquema `financas` fora dos esquemas expostos pela Data API.
+1. Crie um projeto Supabase de desenvolvimento. O projeto original já recebeu as sete migrações. Não reaplique os scripts.
+2. Em um banco vazio, aplique as sete [migrações](../supabase/migrations) na ordem dos nomes pelo fluxo de migrações do Supabase. Os scripts dependem de Supabase Auth. Mantenha o esquema `financas` fora dos esquemas expostos pela Data API.
 3. Habilite e-mail e senha, com confirmação de e-mail. Configure a Site URL de desenvolvimento como `http://localhost:3000`.
 4. Copie o exemplo e preencha os dois valores no arquivo local com a URL HTTPS e a chave publicável do seu projeto.
 
@@ -73,7 +73,6 @@ Se o QR Code não funcionar, verifique se os dois dispositivos podem se comunica
 
 ## Atualização da branch features
 
-1. Use um ambiente de desenvolvimento com backup. Em uma instalação vazia siga primeiro as instruções da Fase 4.1 acima. Se já usa a Fase 4.1, confira se as três migrações anteriores estão presentes.
-2. No SQL Editor do ambiente de teste execute uma vez [20261222042408_evolucao.sql](../supabase/migrations/20261222042408_evolucao.sql). Mantenha financas privado. Atualize todos os clientes antes de gravar. Versões antigas desconhecem pendências e cartões.
-3. Execute `npm.cmd ci` e depois `npm.cmd run preview`. Para celulares, use `npm.cmd start`. Refaça a build de desenvolvimento para incorporar expo-document-picker, expo-file-system e expo-sharing quando o cliente instalado não incluir os módulos. Verifique o retorno do seletor de documentos com o bloqueio biométrico ativo.
-4. Sem a quarta migração o cliente permite consultar a Fase 4.1 e bloqueia gravações que exigem os campos novos. A demonstração continua independente. Não houve implantação remota nesta entrega.
+O ambiente de desenvolvimento já está preparado para [QA com usuários fictícios](supabase-qa.md). Em outros ambientes, confira backup e histórico antes de atualizar. Aplique apenas as versões pendentes em ordem e atualize os clientes antes de gravar. Se os scripts de cartões, fluxo local ou espaços foram aplicados com nomes antigos, compare o conteúdo e reconcilie o histórico antes de qualquer aplicação.
+
+Execute `npm.cmd ci` e depois `npm.cmd run preview`. Para celulares, use `npm.cmd start`. Verifique o retorno do seletor de documentos com o bloqueio biométrico ativo.

@@ -31,7 +31,7 @@ Na Web, a condição de arquivamento passava uma string vazia ao componente View
 
 ## APKs finais e limites da validação
 
-As duas builds finais têm versionCode 3 e versão 1.0.0. Use os IDs finais no EAS (local, `docs/build-qa-android.md`) e confira SHA256.txt. As builds preparatórias com o mesmo código foram substituídas após a reprodução do toque simultâneo ao bloqueio.
+As duas builds finais têm versionCode 3 e versão 1.0.0. Use os [IDs finais no EAS](../build-qa-android.md) e confira SHA256.txt. As builds preparatórias com o mesmo código foram substituídas após a reprodução do toque simultâneo ao bloqueio.
 
 - **Development ec789565**. Instalação confirmada no Android 9. Três cópias antecipadas de conta em primeiro plano e uma após Home exigiram login, abriram Aviso QA04 e voltaram ao Início, duas pelo botão da tela e duas pelo botão do Android. O disparo regular para 25/12 às 9h permaneceu agendado durante esses testes. O lançamento temporário foi excluído depois pelo APK qa. Os ensaios de C06 e CSV no cliente de desenvolvimento usaram o bundle local atualizado antes da reinstalação final.
 - **QA bc436a99**. Inicialização sem Metro, login de D, exclusão pelo Extrato e sincronização. Agenda semanal com 12 antes de Home, 12 após Home e 12 após nova autenticação. Zero após saída manual. O seletor ficou aberto em 3/3 toques duplos de CSV. Na demonstração reiniciada com R$ 1.000, a data real foi 24/12/2026, a inclusão de R$ 10 resultou em R$ 990 e a edição para R$ 15 em R$ 985 com uma linha no dia 24.

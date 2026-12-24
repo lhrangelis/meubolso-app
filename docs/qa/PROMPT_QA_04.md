@@ -1,6 +1,6 @@
 # MeuBolso · Quarta rodada independente de QA
 
-Execute os 53 cenários do checklist Android (local, `docs/checklist-android.md`) e os controles adicionais abaixo. Leia AGENTS.md, [QA 03](QA_REPORT_03.md), [relatório de desenvolvimento](DEV_FIX_REPORT_03.md), ambiente Supabase (local, `docs/supabase-qa.md`) e builds Android (local, `docs/build-qa-android.md`). O [primeiro roteiro](PROMPT_QA.md) serve de referência para entradas CSV e OFX. Para contas, builds, critérios e entregas, siga este documento.
+Execute os 53 cenários do [checklist Android](../checklist-android.md) e os controles adicionais abaixo. Leia AGENTS.md, [QA 03](QA_REPORT_03.md), [relatório de desenvolvimento](DEV_FIX_REPORT_03.md), [ambiente Supabase](../supabase-qa.md) e [builds Android](../build-qa-android.md). O [primeiro roteiro](PROMPT_QA.md) serve de referência para entradas CSV e OFX. Para contas, builds, critérios e entregas, siga este documento.
 
 ## Preparação
 

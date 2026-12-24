@@ -4,7 +4,7 @@ Execute uma rodada independente de QA funcional, exploratório e de regressão n
 
 ## 1. Escopo e preparação
 
-1. Leia [AGENTS.md](../../AGENTS.md), [QA anterior](QA_REPORT.md), [correções](DEV_FIX_REPORT.md), configuração do QA (local, `docs/supabase-qa.md`), regras de negócio (local, `docs/evolucao-local.md`) e o checklist Android completo (local, `docs/checklist-android.md`). Execute **todos os 53 códigos** desse checklist. As instruções abaixo complementam cada bloco. Se receber apenas este arquivo, abra a raiz do projeto no computador de desenvolvimento para acessar os demais documentos.
+1. Leia [AGENTS.md](../../AGENTS.md), [QA anterior](QA_REPORT.md), [correções](DEV_FIX_REPORT.md), [configuração do QA](../supabase-qa.md), [regras de negócio](../evolucao-local.md) e o [checklist Android completo](../checklist-android.md). Execute **todos os 53 códigos** desse checklist. As instruções abaixo complementam cada bloco. Se receber apenas este arquivo, abra a raiz do projeto no computador de desenvolvimento para acessar os demais documentos.
 2. Registre data, hora, fuso, `git status -sb`, `git rev-parse --short HEAD`, versão do app, SDK, Expo Go ou build, modelo, Android, resolução e navegador. Há trabalho local sem commit. Em caso de branch ou versão incorreta, confirme o alvo antes de testar. Preserve os arquivos existentes. Não altere o código, não descarte mudanças, não faça checkout, commit, push, publicação ou implantação.
 3. A rodada anterior teve 28 aprovações, quatro falhas em R01–R04 e um bloqueio em P03 entre 33 cenários. Comece por P01–P03 e R01–R05. Continue os cenários independentes se faltar acesso a algum recurso. Em caso de exposição ou perda de dados, suspenda as operações afetadas e registre o risco imediatamente.
 4. Use o Android disponível e repita em aparelho físico e build própria quando disponíveis. O ambiente de referência foi BlueStacks Pie64, Android 9, Expo Go 58.0.7, SDK 58 e Metro 8081. Reutilize os servidores do projeto se ativos. Para iniciar, use `npm start` na raiz e `npm run preview` em outro terminal para a Web em http://localhost:3000. No Android use o endereço LAN anunciado pelo Expo. Confira o dispositivo antes de enviar comandos.
@@ -34,7 +34,7 @@ Se tiver acesso de leitura ao painel ou conector, confira as versões abaixo. As
 
 - Na preparação, as 15 tabelas tinham RLS e chave primária. O esquema privado `financas` deve permanecer fora da Data API. O app usa RPCs. O despacho de notificações é restrito ao serviço. A proteção contra senhas vazadas estava desativada. Registre a situação sem mudar controles.
 - A e B têm e-mail confirmado, Conta pessoal, R$ 1.000,00 e extrato inicialmente vazio. Confira antes de gravar. Se houver diferenças, preserve dados existentes, registre o saldo S e reconcilie pelas variações.
-- Siga docs/supabase-qa.md (local, `docs/supabase-qa.md`). As credenciais estão em `%LOCALAPPDATA%\MeuBolso\QA\A.xml` e `B.xml`, protegidas pelo Windows DPAPI no mesmo computador e usuário. Use `Import-Clixml` em memória apenas para preencher o login. Não imprima credenciais, não passe senhas em argumentos de comandos e não registre e-mails, tokens ou identificadores pessoais em logs, capturas, ZIP ou relatório. Se necessário, solicite login local ao responsável, sem pedir senhas no chat. Os endereços sintéticos não recebem e-mail.
+- Siga [docs/supabase-qa.md](../supabase-qa.md). As credenciais estão em `%LOCALAPPDATA%\MeuBolso\QA\A.xml` e `B.xml`, protegidas pelo Windows DPAPI no mesmo computador e usuário. Use `Import-Clixml` em memória apenas para preencher o login. Não imprima credenciais, não passe senhas em argumentos de comandos e não registre e-mails, tokens ou identificadores pessoais em logs, capturas, ZIP ou relatório. Se necessário, solicite login local ao responsável, sem pedir senhas no chat. Os endereços sintéticos não recebem e-mail.
 - Abra A no Android e A na Web para sincronização. Use B em perfil separado ou janela privada. Confira a identidade antes de cada ação. Após mudança remota, use Atualizar dados ou puxe a tela de consulta. O teste anterior por API confirmou três sessões simultâneas, repetição de lote sem duplicação, conflito por revisão, recusa de titular incorreto, convite e revogação. Refaça os fluxos pelo app. A ausência de acesso administrativo de leitura não impede testes funcionais com A e B.
 
 ## 3. QA-01 · Importação e exportação no Extrato
@@ -112,7 +112,7 @@ Registre um parecer separado por melhoria e vincule os códigos do checklist. Ve
 
 ## 6. Regressão completa
 
-Execute os passos e valores do checklist (local, `docs/checklist-android.md`) para cada código. Reinicie a demonstração com R$ 1.000 entre blocos independentes, preservando o estado dentro das sequências.
+Execute os passos e valores do [checklist](../checklist-android.md) para cada código. Reinicie a demonstração com R$ 1.000 entre blocos independentes, preservando o estado dentro das sequências.
 
 | Bloco | Quantidade | Ênfase |
 |---|---:|---|

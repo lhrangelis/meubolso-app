@@ -1,9 +1,12 @@
+import { Simulation } from '../scenarios';
+import { Labels } from '../labels';
 import { CategoryEditor } from '../category-editor';
 import { useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useLedger } from '../state/ledger';
 import {
+  closedInvoiceMessage,
   available,
   schedule,
   automatic,
@@ -30,7 +33,11 @@ import {
 export default function Transaction() {
   const { s } = useTheme();
 
-  const { id, from } = useLocalSearchParams<{ id?: string; from?: string }>();
+  const { id, from, simulate } = useLocalSearchParams<{
+    simulate?: string;
+    id?: string;
+    from?: string;
+  }>();
   const {
       cards = [],
       accounts: allAccounts,
@@ -43,6 +50,7 @@ export default function Transaction() {
   const accounts = allAccounts.filter(
     (a) => !a.archived || old?.account === a.id || old?.to === a.id,
   );
+  const [labels, setLabels] = useState<string[]>(old?.labels ?? []);
   const [draftId] = useState(() => String(Date.now()));
   const [kind, type] = useState<Kind>(old?.kind ?? 'Despesa');
   const [category, choose] = useState<Category>(old?.category ?? 'Outros');
@@ -64,6 +72,10 @@ export default function Transaction() {
   const [title, name] = useState(old?.title ?? '');
   const [error, warn] = useState(''),
     [confirm, ask] = useState(false);
+  const [preview, toggle] = useState(simulate === '1');
+  const exploring = preview && !old && kind === 'Despesa' && !hidden;
+  const price = parseCents(value),
+    start = parseDate(date, true);
   const saving = useRef(false),
     transfer = kind === 'Transferência';
   async function save() {
@@ -109,6 +121,7 @@ export default function Transaction() {
     const item = {
       id: old?.id ?? draftId,
       pending,
+      labels: transfer ? [] : labels,
       part: old?.part,
       series: old?.series,
       kind,
@@ -120,16 +133,10 @@ export default function Transaction() {
       title: title.trim() || kind,
     };
     const items = schedule(item, mode, count, card);
-    if (
-      card &&
-      items.some((i) =>
-        entries.some(
-          (e) => e.closed && e.card === card.id && e.bill === i.bill,
-        ),
-      )
-    ) {
+    const blocked = card && closedInvoiceMessage(items, entries, card);
+    if (blocked) {
       saving.current = false;
-      return warn('A fatura já foi fechada.');
+      return warn(blocked);
     }
     const saved = await set((d) => ({
       ...d,
@@ -148,9 +155,9 @@ export default function Transaction() {
         </Text>
       </Page>
     );
-  if (old?.closed)
+  if (old?.closed || old?.payments?.length)
     return (
-      <Page title="Fatura fechada" back>
+      <Page title="Compra protegida" back>
         <Text style={s.muted}>
           Consulte a fatura em Contas. Apenas faturas sem pagamento podem ser
           reabertas.
@@ -256,6 +263,7 @@ export default function Transaction() {
           />
         </View>
       )}
+      {!transfer && <Labels value={labels} change={setLabels} />}
       <Input
         label="Data (DD/MM/AAAA)"
         value={date}
@@ -295,9 +303,41 @@ export default function Transaction() {
           )}
         </>
       )}
+      {!old && kind === 'Despesa' && !hidden && (
+        <LinkText
+          label={preview ? 'Sair da simulação' : 'E se eu comprar? Simular'}
+          press={() => toggle(!preview)}
+        />
+      )}
+      {exploring &&
+        (price && start !== null ? (
+          <Simulation
+            base={{
+              id: draftId,
+              at: start,
+              title,
+              account,
+              category,
+              kind,
+              cents: price,
+              pending,
+            }}
+            mode={mode}
+            count={mode === 'Único' ? 1 : Number(times)}
+            card={card}
+          />
+        ) : (
+          <Text style={s.muted}>Informe valor e data para simular.</Text>
+        ))}
       <ErrorText text={error} />
       <Action
-        label={old ? 'Salvar alterações' : 'Salvar ' + kind.toLowerCase()}
+        label={
+          exploring
+            ? 'Converter em lançamento'
+            : old
+              ? 'Salvar alterações'
+              : 'Salvar ' + kind.toLowerCase()
+        }
         press={save}
       />
       {old &&

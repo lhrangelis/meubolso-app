@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
+  net,
   overdue,
   localTime,
   monthName,
@@ -89,6 +90,31 @@ export function Page({
               visíveis. Tente novamente.
             </Text>
           )}
+          {ledger?.privateMode && !!(ledger.queued || ledger.syncStatus) && (
+            <View style={{ gap: 5 }}>
+              <Text style={s.muted}>
+                {ledger.syncStatus}{' '}
+                {ledger.queued
+                  ? ' · ' + ledger.queued + ' lote(s) pendente(s)'
+                  : ''}
+              </Text>
+              {!!ledger.queued && (
+                <LinkText label="Sincronizar agora" press={ledger.retry} />
+              )}
+              {ledger.queued > 0 &&
+                ledger.syncStatus.startsWith('Conflito') && (
+                  <LinkText
+                    danger
+                    label={
+                      ledger.discard
+                        ? 'Confirmar perda das alterações locais'
+                        : 'Descartar fila e carregar servidor'
+                    }
+                    press={ledger.discardQueue}
+                  />
+                )}
+            </View>
+          )}
           {ledger?.legacy && (
             <Text style={s.muted}>
               Banco na Fase 4.1 · Para salvar os novos recursos, aplique a
@@ -143,10 +169,12 @@ export function Card({ children }: { children: ReactNode }) {
 export function LinkText({
   label,
   press,
+  disabled = false,
   danger = false,
 }: {
   label: string;
   press: () => void;
+  disabled?: boolean;
   danger?: boolean;
 }) {
   const { s, color } = useTheme();
@@ -155,6 +183,8 @@ export function LinkText({
     <Pressable
       accessibilityRole="button"
       onPress={press}
+      disabled={disabled}
+      accessibilityState={{ disabled }}
       hitSlop={6}
       style={{ paddingVertical: 5 }}
     >
@@ -466,7 +496,7 @@ export function List({
                 },
               ]}
             >
-              {amount(sign * e.cents)}
+              {amount(sign * net(e))}
             </Text>
           </Pressable>
         );

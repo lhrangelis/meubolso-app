@@ -16,10 +16,16 @@ import {
   balance,
   type Data,
 } from '../domain/ledger';
+import { cache, restoreCache, enqueue, flush } from '../backend/offline';
 import { loadData, persist, type Snapshot } from '../backend/storage';
 import { useTheme } from '../theme';
 
-function useStore(privateMode: boolean, leave: () => void) {
+function useStore(
+  privateMode: boolean,
+  leave: () => void,
+  owner: string,
+  locked: boolean,
+) {
   const [snapshot, update] = useState<Snapshot>(() => ({
     data: privateMode
       ? { custom: [], accounts: [], goals: [], entries: [], budgets: [] }
@@ -32,15 +38,86 @@ function useStore(privateMode: boolean, leave: () => void) {
   const [refreshFailed, setRefreshFailed] = useState(false);
   const lock = useRef(false);
   const data = snapshot.data;
-  async function refresh() {
-    if (!privateMode || lock.current) return;
+  const [syncStatus, signal] = useState(''),
+    [discard, confirm] = useState(false);
+  const queued = snapshot.queue?.length || 0;
+  const sending = useRef(false);
+  const activeSnapshot = useRef(snapshot);
+  function commitLocal(value: Snapshot) {
+    activeSnapshot.current = value;
+    update(value);
+  }
+  async function retry() {
+    if (
+      lock.current ||
+      locked ||
+      !queued ||
+      sending.current ||
+      snapshot !== activeSnapshot.current
+    )
+      return;
+    sending.current = true;
+    try {
+      const done = await flush(owner, snapshot);
+      // Novos lançamentos podem ser salvos enquanto a rede está lenta. Reenvio usa os mesmos recibos.
+      if (lock.current || activeSnapshot.current !== snapshot) return;
+      lock.current = true;
+      try {
+        await cache(owner, done);
+        commitLocal(done);
+      } finally {
+        lock.current = false;
+      }
+      signal('');
+    } catch (e) {
+      signal(
+        e instanceof Error && e.message === 'blocked'
+          ? 'Conflito · fila preservada'
+          : 'Sem conexão · envio automático',
+      );
+    } finally {
+      sending.current = false;
+    }
+  }
+  const sync = useRef(retry);
+  useEffect(() => {
+    sync.current = retry;
+  });
+  useEffect(() => {
+    if (!queued || locked) return;
+    const run = () => void sync.current();
+    run();
+    const timer = setInterval(run, 15000);
+    if (typeof window !== 'undefined') window.addEventListener?.('online', run);
+    return () => {
+      clearInterval(timer);
+      if (typeof window !== 'undefined')
+        window.removeEventListener?.('online', run);
+    };
+  }, [queued, locked]);
+  async function remember(value: Snapshot) {
+    try {
+      await cache(owner, value);
+      signal('');
+    } catch {
+      signal('Cache local indisponível');
+    }
+  }
+  async function refresh(force = false) {
+    if (queued && !force) return retry();
+    if (!privateMode || lock.current || sending.current) return;
     lock.current = true;
     const background = status === 'ready';
     setRefreshFailed(false);
     if (background) setRefreshing(true);
     else setStatus('loading');
     try {
-      update(await loadData());
+      const latest = await loadData();
+      if (queued) await cache(owner, latest);
+      else await remember(latest);
+      commitLocal(latest);
+      signal('');
+      confirm(false);
       setStatus('ready');
     } catch {
       if (background) setRefreshFailed(true);
@@ -53,33 +130,67 @@ function useStore(privateMode: boolean, leave: () => void) {
   useEffect(() => {
     if (privateMode) {
       let active = true;
-      loadData()
-        .then((value) => {
-          if (active) {
-            update(value);
-            setStatus('ready');
-          }
-        })
-        .catch(() => {
-          if (active) setStatus('read');
-        });
+      async function bootstrap() {
+        const local = await restoreCache(owner);
+        if (!active) return;
+        if (local?.queue?.length) {
+          commitLocal(local);
+          setStatus('ready');
+          return;
+        }
+        try {
+          const latest = await loadData();
+          if (!active) return;
+          await cache(owner, latest).catch(() =>
+            signal('Cache local indisponível'),
+          );
+          commitLocal(latest);
+        } catch {
+          if (!local) throw Error('read');
+          commitLocal(local);
+          signal('Sem conexão · dados locais');
+        }
+        setStatus('ready');
+      }
+      void bootstrap().catch(() => {
+        if (active) setStatus('read');
+      });
       return () => {
         active = false;
       };
     }
-  }, [privateMode]);
+  }, [privateMode, owner]);
   async function set(action: SetStateAction<Data>) {
     if (lock.current) return false;
     const next = typeof action === 'function' ? action(data) : action;
     if (!privateMode) {
-      update({ data: next, revision: 0 });
+      commitLocal({ data: next, revision: 0 });
       return true;
     }
     lock.current = true;
     setStatus('saving');
     try {
+      const local = enqueue(snapshot, next);
+      if (local) {
+        try {
+          await cache(owner, local);
+        } catch {
+          if (queued) throw Error('pending');
+          const revision = await persist(snapshot, next);
+          commitLocal({ ...snapshot, revision, data: next });
+          signal('Salvo online · cache indisponível');
+          setStatus('ready');
+          return true;
+        }
+        commitLocal(local);
+        signal('Aguardando sincronização');
+        setStatus('ready');
+        return true;
+      }
+      if (queued) throw Error('pending');
       const revision = await persist(snapshot, next);
-      update({ ...snapshot, revision, data: next });
+      await remember({ ...snapshot, revision, data: next });
+      commitLocal({ ...snapshot, revision, data: next });
       setStatus('ready');
       return true;
     } catch (e) {
@@ -101,6 +212,12 @@ function useStore(privateMode: boolean, leave: () => void) {
     data.accounts.find((a) => a.id === id)?.name ?? '';
   return {
     ...data,
+    owner,
+    queued,
+    syncStatus,
+    discard,
+    discardQueue: () => (discard ? refresh(true) : confirm(true)),
+    retry,
     legacy: snapshot.legacy,
     revision: snapshot.revision,
     tags:
@@ -120,7 +237,7 @@ function useStore(privateMode: boolean, leave: () => void) {
     name,
     privateMode,
     leave,
-    refresh,
+    refresh: () => refresh(),
     refreshing,
     refreshFailed,
     status,
@@ -131,18 +248,20 @@ const Context = createContext<
 >(null);
 export function LedgerProvider({
   children,
+  owner,
   locked,
   privateMode,
   leave,
 }: {
   children: ReactNode;
+  owner: string;
   locked: boolean;
   privateMode: boolean;
   leave: () => void;
 }) {
   const { s, color } = useTheme();
 
-  const store = useStore(privateMode, leave);
+  const store = useStore(privateMode, leave, owner, locked);
   const { status } = store;
   const busy = status === 'loading' || status === 'saving';
   if (
@@ -208,7 +327,7 @@ export function LedgerProvider({
               <>
                 <Text style={s.title}>Atualização do banco necessária</Text>
                 <Text style={s.muted}>
-                  Essa alteração precisa da quarta migração do Supabase. Nada
+                  Essa alteração precisa das migrações atuais do Supabase. Nada
                   foi enviado. Você pode testar o recurso na demonstração.
                 </Text>
               </>

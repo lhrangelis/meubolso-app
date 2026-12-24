@@ -1,3 +1,4 @@
+import { Listener } from '../alerts';
 import { router, Stack, usePathname } from 'expo-router';
 import { ThemeProvider, useTheme } from '../theme';
 import { View, Text, Pressable } from 'react-native';
@@ -33,6 +34,7 @@ function Navigation() {
             contentStyle: { backgroundColor: color.canvas },
           }}
         />
+        <Listener />
         {path !== '/despesa' && (
           <SafeAreaView
             edges={['bottom', 'left', 'right']}

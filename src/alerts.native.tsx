@@ -1,0 +1,320 @@
+import { useEffect, useState } from 'react';
+import { AppState, Platform, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { isRunningInExpoGo } from 'expo';
+import Constants from 'expo-constants';
+import {
+  AlertSetupError,
+  alertStep,
+  financeChannel,
+  needsAlertPreview,
+  whenActive,
+  belongsToOtherAccount,
+  preserveLocalAlerts,
+  type ExitReason,
+} from './domain/notificationSetup';
+import { AndroidImportance } from 'expo-notifications';
+import * as N from 'expo-notifications';
+import { randomUUID } from 'expo-crypto';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Card, Choices, LinkText } from './shared';
+import { useLedger } from './state/ledger';
+import { useTheme } from './theme';
+import { client } from './backend/client';
+import {
+  calendarAlerts,
+  dateText,
+  type AlertKind,
+  type Entry,
+  type Credit,
+} from './domain/ledger';
+const previewOnly = needsAlertPreview(
+  Platform.OS === 'android', isRunningInExpoGo(), Constants.expoVersion, Number(Platform.Version),
+);
+const titles = {
+  bill: 'Conta vence amanhã',
+  due: 'Fatura vence hoje',
+  close: 'Fechamento de fatura hoje',
+  week: 'Confira seus gastos dos últimos sete dias',
+};
+type Prefs = { enabled: AlertKind[]; remote: boolean; device: string };
+const key = (owner: string) => 'alerts.v1.' + owner;
+async function read(owner: string): Promise<Prefs | null> {
+  const raw = await AsyncStorage.getItem(key(owner));
+  return raw ? JSON.parse(raw) : null;
+}
+let work = Promise.resolve();
+function run(task: () => Promise<void>) {
+  const result = work.then(task);
+  work = result.catch(() => {});
+  return result;
+}
+async function cancel(owner: string) {
+  for (const n of await N.getAllScheduledNotificationsAsync())
+    if (n.content.data?.owner === owner)
+      await N.cancelScheduledNotificationAsync(n.identifier);
+}
+async function remote(
+  device: string,
+  items: ReturnType<typeof calendarAlerts>,
+  token = '',
+) {
+  if (!client) throw Error();
+  const { error } = await client.rpc('financas_alerts', {
+    device_id: device,
+    items,
+    push_token: token,
+  });
+  if (error) throw error;
+}
+async function removeOtherAlerts(owner: string) {
+  for (const n of await N.getAllScheduledNotificationsAsync())
+    if (belongsToOtherAccount(n.content.data, owner))
+      await N.cancelScheduledNotificationAsync(n.identifier);
+  for (const n of await N.getPresentedNotificationsAsync())
+    if (belongsToOtherAccount(n.request.content.data, owner))
+      await N.dismissNotificationAsync(n.request.identifier);
+}
+export async function stopAlerts(owner: string, reason: ExitReason) {
+  await run(async () => {
+    const prefs = await read(owner);
+    if (!prefs || preserveLocalAlerts(reason, prefs.remote)) return;
+    await cancel(owner);
+    if (prefs.remote) await remote(prefs.device, []);
+    await AsyncStorage.removeItem(key(owner));
+    for (const n of await N.getPresentedNotificationsAsync())
+      if (n.request.content.data?.owner === owner)
+        await N.dismissNotificationAsync(n.request.identifier);
+  });
+  return true;
+}
+async function update(
+  owner: string,
+  entries: Entry[],
+  cards: Credit[],
+  choice?: Prefs,
+) {
+  const old = await alertStep('preferences', () => read(owner));
+  const prefs = choice ?? old;
+  if (previewOnly) {
+    await cancel(owner);
+    for (const n of await N.getPresentedNotificationsAsync())
+      if (n.request.content.data?.owner === owner)
+        await N.dismissNotificationAsync(n.request.identifier);
+    return;
+  }
+  if (!prefs) return;
+  const channelId = financeChannel(
+    Platform.OS === 'android',
+    Number(Platform.Version),
+    isRunningInExpoGo(),
+  );
+  if (prefs.enabled.length) {
+    if (channelId) {
+      await alertStep('channel', async () => {
+        const channel = await N.setNotificationChannelAsync(channelId, {
+          name: 'Finanças',
+          importance: AndroidImportance.DEFAULT,
+        });
+        if (!channel || channel.importance === AndroidImportance.NONE)
+          throw Error();
+      });
+    }
+    await alertStep('permission', async () => {
+      const permission = choice
+        ? await N.requestPermissionsAsync()
+        : await N.getPermissionsAsync();
+      if (!permission.granted) throw Error();
+    });
+  }
+  const items = calendarAlerts(entries, cards, prefs.enabled);
+  if (prefs.remote && prefs.enabled.length) {
+    await alertStep('remote', async () => {
+      const projectId = process.env.EXPO_PUBLIC_EAS_PROJECT_ID;
+      if (!projectId) throw Error();
+      const token = (await N.getExpoPushTokenAsync({ projectId })).data;
+      await remote(prefs.device, items, token);
+    });
+  } else if (old?.remote)
+    await alertStep('remote', () => remote(old.device, []));
+  await alertStep('schedule', async () => {
+    await cancel(owner);
+    if (!prefs.remote)
+      for (const item of items)
+        await N.scheduleNotificationAsync({
+          content: {
+            title: 'MeuBolso',
+            body: titles[item.kind],
+            data: { owner, kind: item.kind, entry: item.entry },
+          },
+          trigger: {
+            type: N.SchedulableTriggerInputTypes.DATE,
+            date: new Date(item.at),
+            ...(channelId ? { channelId } : {}),
+          },
+        });
+  });
+  if (choice)
+    await alertStep('preferences', () =>
+      AsyncStorage.setItem(key(owner), JSON.stringify(prefs)),
+    );
+}
+N.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: false,
+    shouldSetBadge: false,
+  }),
+});
+export function Listener() {
+  const { owner, locked, entries, cards } = useLedger();
+  const response = N.useLastNotificationResponse();
+  useEffect(() => {
+    if (owner)
+      void run(() => removeOtherAlerts(owner)).catch(() => {});
+  }, [owner]);
+  useEffect(() => {
+    if (owner && !locked)
+      void run(() => update(owner, entries, cards ?? [])).catch(() => {});
+  }, [owner, locked, entries, cards]);
+  useEffect(() => {
+    if (!owner || locked || !response) return;
+    const request = response.notification.request;
+    const pending = whenActive(
+      () => AppState.currentState === 'active',
+      () => {
+        const latest = N.getLastNotificationResponse();
+        if (latest?.notification.request.identifier !== request.identifier) return;
+        const data = request.content.data;
+        N.clearLastNotificationResponse();
+        if (data?.owner !== owner) return;
+        if (
+          data.kind === 'bill' &&
+          typeof data.entry === 'string' &&
+          entries.some((e) => e.id === data.entry)
+        ) {
+          router.dismissTo('/');
+          router.push({ pathname: '/despesa', params: { id: data.entry } });
+        } else if (data.kind === 'week')
+          router.push({ pathname: '/dashboard', params: { week: '1' } });
+        else if (data.kind === 'due' || data.kind === 'close')
+          router.push('/contas');
+      },
+    );
+    const sub = AppState.addEventListener('change', pending.change);
+    pending.change(AppState.currentState);
+    return () => {
+      sub.remove();
+      pending.cancel();
+    };
+  }, [response, owner, locked, entries]);
+  return null;
+}
+export function Alerts() {
+  const { owner, entries, cards } = useLedger(),
+    { s } = useTheme();
+  const [prefs, set] = useState<Prefs>(),
+    [info, notify] = useState('');
+  if (!owner) return null;
+  async function configure() {
+    try {
+      set(
+        (previewOnly ? null : await read(owner)) ?? {
+          enabled: [],
+          remote: false,
+          device: randomUUID(),
+        },
+      );
+      notify('');
+    } catch {
+      notify('Preferências indisponíveis.');
+    }
+  }
+  async function save(choice: Prefs) {
+    notify('Agendando…');
+    try {
+      const next = {
+        ...choice,
+        remote: choice.remote && !!choice.enabled.length,
+      };
+      await run(() => update(owner, entries, cards ?? [], next));
+      set(undefined);
+      notify(
+        next.enabled.length ? 'Alertas configurados.' : 'Alertas desativados.',
+      );
+    } catch (error) {
+      notify(
+        error instanceof AlertSetupError
+          ? error.message
+          : 'Não foi possível salvar os alertas. Tente novamente.',
+      );
+    }
+  }
+  return (
+    <Card>
+      <LinkText
+        label={prefs ? 'Fechar alertas' : 'Configurar alertas'}
+        press={() => (prefs ? set(undefined) : configure())}
+      />
+      {prefs && (
+        <>
+          {previewOnly && (
+            <Text style={s.muted}>
+              Prévia no Expo Go. Esta versão pode fechar ao tocar em um aviso.
+              Use o APK do MeuBolso para receber notificações.
+            </Text>
+          )}
+          <Text style={s.muted}>
+            Às 9h · até 60 próximos avisos, renovados ao abrir o aplicativo.
+            Desmarque todos para desligar.
+          </Text>
+          {(Object.keys(titles) as AlertKind[]).map((kind) => {
+            const on = prefs.enabled.includes(kind);
+            return (
+              <LinkText
+                key={kind}
+                label={(on ? '✓ ' : '○ ') + titles[kind]}
+                press={() =>
+                  set({
+                    ...prefs,
+                    enabled: on
+                      ? prefs.enabled.filter((k) => k !== kind)
+                      : [...prefs.enabled, kind],
+                  })
+                }
+              />
+            );
+          })}
+          {!previewOnly && !!process.env.EXPO_PUBLIC_EAS_PROJECT_ID && (
+            <Choices
+              items={['Local', 'Remoto']}
+              value={prefs.remote ? 'Remoto' : 'Local'}
+              change={(v) => set({ ...prefs, remote: v === 'Remoto' })}
+            />
+          )}
+          {previewOnly ? (
+            <AlertPreview items={calendarAlerts(entries, cards ?? [], prefs.enabled)} />
+          ) : (
+            <LinkText label="Salvar alertas" press={() => save(prefs)} />
+          )}
+        </>
+      )}
+      {!!info && <Text style={s.muted}>{info}</Text>}
+    </Card>
+  );
+}
+
+function AlertPreview({ items }: { items: ReturnType<typeof calendarAlerts> }) {
+  const { s } = useTheme();
+  return (
+    <View style={{ gap: 6 }}>
+      <Text style={s.body}>Prévia · {items.length} avisos · sem agendamento</Text>
+      {items.slice(0, 5).map((item) => (
+        <Text key={item.kind + item.at + item.entry} style={s.muted}>
+          {dateText(Date.parse(item.at))} · 9h · {titles[item.kind]}
+        </Text>
+      ))}
+    </View>
+  );
+}

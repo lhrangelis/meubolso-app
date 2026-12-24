@@ -2,10 +2,12 @@ import { useState } from 'react';
 import { Platform, Text } from 'react-native';
 import { getDocumentAsync } from 'expo-document-picker';
 import { File, Paths } from 'expo-file-system';
-import { shareAsync } from 'expo-sharing';
+import { exportFile, useTransfer } from './transfers';
+import { finishImport, step, TransferError } from './domain/transfers';
 import { useLedger } from './state/ledger';
 import {
   parseStatement,
+  hasDuplicates,
   report,
   dateText,
   beforeOpening,
@@ -19,63 +21,114 @@ export function Files({ rows }: { rows: Entry[] }) {
 
   const { entries, accounts, tags, set, amount } = useLedger();
   const [account, pick] = useState(''),
-    [preview, show] = useState<ReturnType<typeof parseStatement>>(),
-    [message, warn] = useState('');
+    [preview, show] = useState<ReturnType<typeof parseStatement>>();
+  const { busy, message, warn, run } = useTransfer();
   const source =
     accounts.find((a) => !a.archived && a.id === account)?.id ||
     accounts.find((a) => !a.archived)!.id;
-  async function load() {
-    show(undefined);
-    warn('');
-    try {
-      const result = await getDocumentAsync({ copyToCacheDirectory: true });
-      if (result.canceled) return;
+  function load() {
+    return run('Selecionando arquivo…', async () => {
+      const result = await step('pick', () =>
+        getDocumentAsync({
+          copyToCacheDirectory: Platform.OS !== 'android',
+          base64: false,
+        }),
+      );
+      if (result.canceled || !result.assets.length) return;
       const asset = result.assets[0];
-      if ((asset.size || 0) > 2000000) return warn('Limite de 2 MB.');
-      const text = asset.file
-        ? await asset.file.text()
-        : await new File(asset.uri).text();
-      const data = parseStatement(text, source, entries, tags);
+      const text = await step('read', async () => {
+        const file = asset.file ?? new File(asset.uri);
+        try {
+          if ((asset.size ?? file.size) > 2000000)
+            throw new TransferError('Limite de 2 MB.');
+          return await file.text();
+        } finally {
+          if (asset.file) URL.revokeObjectURL(asset.uri);
+          else if (
+            Platform.OS === 'ios' &&
+            file instanceof File &&
+            file.uri.startsWith(Paths.cache.uri)
+          ) {
+            try {
+              file.delete();
+            } catch {
+              if (__DEV__) console.warn('[arquivos] limpeza pendente');
+            }
+          }
+        }
+      });
+      if (!text.trim()) return 'O arquivo selecionado está vazio.';
+      if (text.includes('\uFFFD'))
+        return 'Salve o arquivo em UTF-8 e tente novamente.';
+      const data = await step('format', () =>
+        parseStatement(text, source, entries, tags),
+      );
       if (data.rows.some((e) => beforeOpening(accounts, e.at, source)))
-        return warn('Há datas anteriores à referência da conta.');
+        return 'Há datas anteriores à referência da conta.';
       show(data);
-    } catch (e) {
-      warn(e instanceof Error ? e.message : 'Não foi possível ler o arquivo.');
-    }
+    });
   }
-  async function download() {
-    const csv = '\ufeff' + report(rows);
-    try {
-      if (Platform.OS === 'web') {
+  function download() {
+    return run('Gerando CSV…', async () => {
+      const csv = await step('csv', () => '\ufeff' + report(rows));
+      if (Platform.OS !== 'web') return exportFile('csv', csv);
+      return step('csv', () => {
         const link = document.createElement('a');
         link.download = 'extrato.csv';
         link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-      } else {
-        const file = new File(Paths.cache, 'extrato-' + Date.now() + '.csv');
-        file.create();
         try {
-          file.write(csv);
-          await shareAsync(file.uri, { mimeType: 'text/csv' });
+          link.click();
         } finally {
-          file.delete();
+          setTimeout(() => URL.revokeObjectURL(link.href), 1000);
         }
-      }
-    } catch {
-      warn('Não foi possível compartilhar o relatório.');
-    }
+        return 'Download solicitado.';
+      });
+    });
+  }
+  function confirm() {
+    if (!preview) return;
+    return run('Importando…', () =>
+      step('save', async () => {
+        await finishImport(() =>
+          set((d) => {
+            if (
+              !d.accounts.some((a) => a.id === source && !a.archived) ||
+              preview.rows.some(
+                (e) =>
+                  e.account !== source ||
+                  beforeOpening(d.accounts, e.at, source),
+              ) ||
+              hasDuplicates(preview.rows, d.entries)
+            )
+              throw new TransferError(
+                'A conta ou o extrato mudou. Cancele e selecione o arquivo novamente.',
+              );
+            return {
+              ...d,
+              entries: [...preview.rows, ...d.entries].sort(
+                (a, b) => b.at - a.at,
+              ),
+            };
+          }),
+        );
+        show(undefined);
+        return 'Importação concluída. Confira o mês correspondente.';
+      }),
+    );
   }
   return (
     <Card>
       <LinkText
         label={'Exportar seleção em CSV (' + rows.length + ')'}
+        disabled={busy}
         press={download}
       />
       <Text style={s.label}>Importar para</Text>
       <AccountPicker
         id={source}
         change={(v) => {
+          if (busy) return;
+          warn('');
           pick(v);
           show(undefined);
         }}
@@ -84,8 +137,14 @@ export function Files({ rows }: { rows: Entry[] }) {
         OFX ou CSV em UTF-8 com data, descrição e valor. Use valores negativos
         para despesas. Exemplo: 15/03/2026;Mercado;-95,10
       </Text>
-      <LinkText label="Escolher CSV ou OFX" press={load} />
-      {!!message && <Text style={s.muted}>{message}</Text>}
+      {!preview && (
+        <LinkText disabled={busy} label="Escolher CSV ou OFX" press={load} />
+      )}
+      {!!message && (
+        <Text accessibilityLiveRegion="polite" style={s.muted}>
+          {message}
+        </Text>
+      )}
       {preview && (
         <>
           <Text style={s.body}>
@@ -101,22 +160,18 @@ export function Files({ rows }: { rows: Entry[] }) {
           {!!preview.rows.length && (
             <Action
               label="Confirmar importação"
-              press={async () => {
-                if (
-                  await set((d) => ({
-                    ...d,
-                    entries: [...preview.rows, ...d.entries].sort(
-                      (a, b) => b.at - a.at,
-                    ),
-                  }))
-                ) {
-                  show(undefined);
-                  warn('Importação concluída. Confira o mês correspondente.');
-                }
-              }}
+              disabled={busy}
+              press={confirm}
             />
           )}
-          <LinkText label="Cancelar" press={() => show(undefined)} />
+          <LinkText
+            disabled={busy}
+            label="Cancelar"
+            press={() => {
+              warn('');
+              show(undefined);
+            }}
+          />
         </>
       )}
     </Card>

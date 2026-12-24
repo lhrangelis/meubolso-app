@@ -8,7 +8,7 @@ test('PostgreSQL: isolamento por titular, referências, atomicidade e conflitos'
   try {
     const a = '00000000-0000-4000-8000-000000000001',
       b = '00000000-0000-4000-8000-000000000002';
-    await db.exec(`create role anon; create role authenticated; create schema auth; grant usage on schema auth to authenticated;
+    await db.exec(`create role service_role bypassrls;create role anon; create role authenticated; create schema auth; grant usage on schema auth to authenticated;
  create table auth.users(id uuid primary key); insert into auth.users values ('${a}'),('${b}');
  create function auth.uid() returns uuid language sql stable as $$select current_setting('request.jwt.claim.sub',true)::uuid$$;`);
     await db.exec(
@@ -173,7 +173,7 @@ test('PostgreSQL: isolamento por titular, referências, atomicidade e conflitos'
     await write(16, 'accounts', { id: '3' }, true);
     await db.exec('reset role');
     await db.exec(
-      await readFile('supabase/migrations/20261222042408_evolucao.sql', 'utf8'),
+      await readFile('supabase/migrations/20261223181656_evolucao.sql', 'utf8'),
     );
     await db.exec('set role authenticated');
     const result = await snapshot();
@@ -320,13 +320,161 @@ test('PostgreSQL: isolamento por titular, referências, atomicidade e conflitos'
       write(35, 'entries', { ...income, id: 'r3', category: 'Serviços' }),
       /archived_category/,
     );
+    await db.exec('reset role');
+    await db.exec(
+      await readFile(
+        'supabase/migrations/20261223181659_fluxo_local.sql',
+        'utf8',
+      ),
+    );
+    await db.exec('set role authenticated');
+    await write(35, 'labels', { id: 'tag', name: 'Viagem' });
+    const replay = async () =>
+      db.query(
+        "select public.financas_sync(36,'00000000-0000-4000-8000-000000000003',$1,auth.uid()) as revision",
+        [
+          JSON.stringify([
+            {
+              row: {
+                ...purchase,
+                bill: '2030-04-05',
+                id: 'new',
+                labels: ['tag'],
+              },
+            },
+          ]),
+        ],
+      );
+    await replay();
+    await replay();
+    await assert.rejects(
+      db.query(
+        'select public.financas_sync(36,gen_random_uuid(),$1,auth.uid())',
+        [JSON.stringify([{ row: purchase }])],
+      ),
+      /revision_conflict/,
+    );
+    await assert.rejects(
+      db.query('select public.financas_sync(37,gen_random_uuid(),$1,$2)', [
+        JSON.stringify([{ row: purchase }]),
+        b,
+      ]),
+      /wrong_owner/,
+    );
+    assert.equal((await snapshot()).revision, 37);
+    assert.deepEqual((await snapshot()).links.new, ['tag']);
+    await write(37, 'settle', {
+      card: 'k',
+      items: [{ id: 'new', day: '2030-02-12', cash: 80, credit: 20 }],
+    });
+    await assert.rejects(
+      write(38, 'settle', {
+        card: 'k',
+        items: [{ id: 'new', day: '2030-02-12', cash: 201, credit: 0 }],
+      }),
+    );
+    assert.equal(
+      (await snapshot()).entries.find((e) => e.id === 'new').applied,
+      80,
+    );
+    await write(38, 'labels', { id: 'tag' }, true);
+    assert.deepEqual((await snapshot()).links, {});
+    await db.exec(
+      `reset role; alter table auth.users add column email text,add column email_confirmed_at timestamptz;update auth.users set email=case when id='${a}' then 'a@test.dev' else 'b@test.dev' end,email_confirmed_at=now();`,
+    );
+    await db.exec(
+      await readFile(
+        'supabase/migrations/20261223181702_espacos_alertas.sql',
+        'utf8',
+      ),
+    );
+    await db.exec(
+      await readFile(
+        'supabase/migrations/20261223181838_indices_e_vinculos.sql',
+        'utf8',
+      ),
+    );
+    await db.exec('set role authenticated');
+    await assert.rejects(db.query('select * from financas.invites'), {
+      code: '42501',
+    });
+    const space = async (op, p = {}) =>
+      (
+        await db.query('select public.financas_space($1,$2) as data', [
+          op,
+          JSON.stringify(p),
+        ])
+      ).rows[0].data;
+    const workspace = (await space('create', { name: 'Casa' })).spaces[0].id;
+    await space('link', { workspace, account });
+    await space('link', { workspace, card: 'k' });
+    await space('link', { workspace, month: 24300, category: 'Outros' });
+    await space('invite', { workspace, email: 'B@test.dev' });
+    await assert.rejects(space('accept', { workspace }), /invalid_invite/);
+    await db.exec(
+      "select public.financas_alerts('phone','ExpoPushToken[test]',jsonb_build_array(jsonb_build_object('kind','week','at',now()+interval '2 days')))",
+    );
+    await db.exec(`set request.jwt.claim.sub='${b}'`);
+    assert.equal(
+      (await db.query('select * from financas.alerts')).rows.length,
+      0,
+    );
+    await assert.rejects(
+      db.query('select public.financas_dispatch(gen_random_uuid(),false)'),
+      { code: '42501' },
+    );
+    await db.exec(
+      "reset role; update financas.alerts set at_time=now()-interval '1 minute'; set role service_role",
+    );
+    const { dispatch } = await import('../supabase/dispatch.mjs');
+    const worker = {
+      rpc: async (_, args) =>
+        (
+          await db.query('select public.financas_dispatch($1,$2) as data', [
+            args.batch_id,
+            args.done,
+          ])
+        ).rows[0],
+    };
+    let sent = 0;
+    const mock = async (_, options) => {
+      const messages = JSON.parse(options.body);
+      assert.equal(messages[0].data.owner, a);
+      assert.equal(messages[0].data.kind, 'week');
+      sent += messages.length;
+      return { ok: true, json: async () => ({ data: [{ status: 'ok' }] }) };
+    };
+    await dispatch(worker, mock, 'test');
+    await dispatch(worker, mock, 'test');
+    assert.equal(sent, 1);
+    await db.exec('reset role; set role authenticated');
+    assert.equal((await space('list')).pending.length, 1);
+    assert.equal(
+      (await db.query('select * from financas.links')).rows.length,
+      0,
+    );
+    await assert.rejects(space('link', { workspace, account }), /membership/);
+    const shared = (await space('accept', { workspace })).spaces[0];
+    assert.equal(shared.resources.length, 3);
+    assert.equal(shared.resources.find((r) => r.category).value, 5000);
+    assert.equal(shared.resources.find((r) => r.card).value, 300);
+    assert.equal(shared.admin, false);
+    await assert.rejects(
+      space('invite', { workspace, email: 'c@test.dev' }),
+      /admin_only/,
+    );
+    await db.exec(`set request.jwt.claim.sub='${a}'`);
+    await space('remove', { workspace, member: b });
+    await db.exec(`set request.jwt.claim.sub='${b}'`);
+    assert.equal((await space('list')).spaces.length, 0);
+    await db.exec(`set request.jwt.claim.sub='${a}'`);
     const annual = async () =>
       (
         await db.query(
           "select public.financas_months('2030-01-01','2030-12-31') as data",
         )
       ).rows[0].data.months;
-    assert.equal((await annual())[0].spent, 300);
+    assert.equal((await annual())[0].spent, 580);
     await db.exec(`set request.jwt.claim.sub='${b}'`);
     await assert.rejects(
       write(1, 'accounts', { id: '1' }, true),

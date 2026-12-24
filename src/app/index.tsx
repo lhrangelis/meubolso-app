@@ -1,3 +1,5 @@
+import { Alerts } from '../alerts';
+import { Insights } from '../scenarios';
 import { useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { router } from 'expo-router';
@@ -7,9 +9,11 @@ import { Brand, Icon, Action } from '../ui';
 import { Page, Card, List, LinkText, Bar, goStatement } from '../shared';
 import {
   threshold,
+  consumption,
   budgetPercent,
   current,
   monthName,
+  pendingRows,
   select,
   totals,
   sample,
@@ -83,8 +87,7 @@ export default function Home() {
                   { color: b.used >= b.limit ? color.expense : color.warning },
                 ]}
               >
-                {b.category} · atingiu {threshold(b.used, b.limit)}% do
-                orçamento
+                {consumption(b.category, b.used, b.limit, amount)}
               </Text>
             </Pressable>
           ))}
@@ -116,7 +119,7 @@ export default function Home() {
         {entries.some((e) => e.pending) && (
           <Text style={s.muted}>
             Previsto após todas as pendências ·{' '}
-            {amount(total + totals(entries.filter((e) => e.pending)).result)}
+            {amount(total + totals(pendingRows(entries)).result)}
           </Text>
         )}
         <View style={[s.spread, s.line, { paddingTop: 12 }]}>
@@ -139,6 +142,7 @@ export default function Home() {
         label="Adicionar lançamento"
         press={() => router.push('/despesa')}
       />
+      {!hidden && <Insights />}
       {top && (
         <Pressable
           accessibilityRole="button"
@@ -173,6 +177,7 @@ export default function Home() {
         <LinkText label="Ver extrato" press={() => goStatement(month)} />
       </View>
       <List rows={rows.slice(0, 3)} />
+      <Alerts />
       {privateMode ? (
         <View style={s.spread}>
           <LinkText

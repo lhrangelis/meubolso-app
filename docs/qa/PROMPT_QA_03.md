@@ -1,6 +1,6 @@
 # MeuBolso · Terceira rodada independente de QA
 
-Execute os 53 cenários do checklist Android (local, `docs/checklist-android.md`) na árvore local atual da branch features. Leia AGENTS.md, [QA 02](QA_REPORT_02.md), [correções desta rodada](DEV_FIX_REPORT_02.md), acesso de teste (local, `docs/supabase-qa.md`) e perfis de build (local, `docs/build-qa-android.md`). Use [PROMPT_QA.md](PROMPT_QA.md) como referência para os arquivos de entrada, valores e regras da regressão. **Para esta rodada prevalecem os usuários, arquivos de entrega e critérios abaixo.** Não herde aprovações, não altere código e não faça commits, implantações ou escritas administrativas.
+Execute os 53 cenários do [checklist Android](../checklist-android.md) na árvore local atual da branch features. Leia AGENTS.md, [QA 02](QA_REPORT_02.md), [correções desta rodada](DEV_FIX_REPORT_02.md), [acesso de teste](../supabase-qa.md) e [perfis de build](../build-qa-android.md). Use [PROMPT_QA.md](PROMPT_QA.md) como referência para os arquivos de entrada, valores e regras da regressão. **Para esta rodada prevalecem os usuários, arquivos de entrega e critérios abaixo.** Não herde aprovações, não altere código e não faça commits, implantações ou escritas administrativas.
 
 ## Ambiente e dados
 

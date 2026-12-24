@@ -2,8 +2,21 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { useTheme } from './theme';
 import { Action } from './ui';
-import { Card, AccountPicker, LinkText, Input, ErrorText } from './shared';
 import {
+  Choices,
+  Card,
+  AccountPicker,
+  LinkText,
+  Input,
+  ErrorText,
+} from './shared';
+import {
+  advancePreview,
+  paymentError,
+  settle,
+  seriesId,
+  outstanding,
+  type Entry,
   available,
   calendarDay,
   parseCents,
@@ -23,7 +36,7 @@ export function CreditPanel() {
     [day, dueDay] = useState(''),
     [account, pick] = useState(''),
     [error, warn] = useState('');
-  const [confirmation, confirm] = useState('');
+
   const source =
     accounts.find((a) => !a.archived && a.id === account)?.id ||
     accounts.find((a) => !a.archived)!.id;
@@ -99,68 +112,203 @@ export function CreditPanel() {
               {c.closing} · Vence dia {c.due}
             </Text>
             {[...new Set(purchases.map((e) => e.bill!))].sort().map((bill) => {
-              const group = purchases.filter((e) => e.bill === bill),
-                first = group[0];
-              const update = (closed: boolean, pay = false) =>
-                set((d) => ({
-                  ...d,
-                  entries: d.entries.map((e) =>
-                    group.includes(e)
-                      ? {
-                          ...e,
-                          closed,
-                          paid: pay ? calendarDay(Date.now()) : undefined,
-                          pending: !pay,
-                        }
-                      : e,
-                  ),
-                }));
               return (
-                <View key={bill} style={[s.line, { gap: 8, paddingTop: 12 }]}>
-                  <Text style={s.body}>
-                    {dateText(localTime(bill))} ·{' '}
-                    {amount(group.reduce((n, e) => n + e.cents, 0))}
-                  </Text>
-                  <Text style={s.muted}>
-                    {group
-                      .map((e) => e.title + ' ' + (e.part || ''))
-                      .join(' · ')}
-                  </Text>
-                  {first.paid ? (
-                    <Text style={s.muted}>
-                      Paga em {dateText(localTime(first.paid))}
-                    </Text>
-                  ) : (
-                    <>
-                      <LinkText
-                        label={
-                          first.closed ? 'Reabrir fatura' : 'Fechar fatura'
-                        }
-                        press={() => update(!first.closed)}
-                      />
-                      {first.closed && (
-                        <Action
-                          label={
-                            confirmation === c.id + bill
-                              ? 'Confirmar pagamento integral'
-                              : 'Registrar pagamento hoje'
-                          }
-                          press={() => {
-                            if (confirmation !== c.id + bill)
-                              return confirm(c.id + bill);
-                            confirm('');
-                            return update(true, true);
-                          }}
-                        />
-                      )}
-                    </>
-                  )}
-                </View>
+                <Invoice
+                  key={bill}
+                  group={purchases.filter((e) => e.bill === bill)}
+                />
               );
             })}
           </Card>
         );
       })}
     </>
+  );
+}
+
+function Invoice({ group }: { group: Entry[] }) {
+  const { entries, set, amount, privateMode, labels } = useLedger(),
+    { s } = useTheme();
+  const [mode, choose] = useState(''),
+    [value, type] = useState(''),
+    [discount, reduce] = useState(''),
+    [error, warn] = useState(''),
+    [selected, select] = useState<string[]>([]);
+  const [today] = useState(() => calendarDay(Date.now()));
+  const first = group[0],
+    due = group.reduce((n, e) => n + outstanding(e), 0);
+  const closed = group.some((e) => e.closed);
+  const advanced = !privateMode || !!labels;
+  const future = entries.filter(
+    (e) =>
+      e.card === first.card &&
+      e.series === 'Parcelado' &&
+      e.pending &&
+      e.bill! > today &&
+      group.some((g) => seriesId(g) === seriesId(e)),
+  );
+  const targets =
+    mode === 'Antecipar'
+      ? future.filter((e) => selected.includes(e.id))
+      : group;
+  const total = targets.reduce((n, e) => n + outstanding(e), 0);
+  const advance = advancePreview(total, discount);
+  function reset() {
+    choose('');
+    warn('');
+    type('');
+    reduce('');
+    select([]);
+  }
+  async function apply() {
+    const day = calendarDay(new Date().getTime());
+    const credit =
+      mode === 'Antecipar'
+        ? advance.credit
+        : mode === 'Estorno'
+          ? parseCents(value)
+          : 0;
+    const cash =
+      mode === 'Estorno'
+        ? 0
+        : mode === 'Pagar'
+          ? parseCents(value)
+          : mode === 'Antecipar'
+            ? advance.cash
+            : total;
+    const validation = paymentError(mode, total, cash, credit, amount);
+    if (validation || cash === null || credit === null) return warn(validation);
+    const next = advanced
+      ? settle(entries, targets, cash, credit, day)
+      : entries.map((e) =>
+          group.includes(e) ? { ...e, pending: false, paid: day } : e,
+        );
+    if (await set((d) => ({ ...d, entries: next }))) reset();
+  }
+  return (
+    <View style={[s.line, { gap: 10, paddingTop: 14 }]}>
+      <Text style={s.body}>
+        {dateText(localTime(first.bill!))} ·{' '}
+        {due ? (closed ? 'Fechada' : 'Aberta') : 'Quitada'}
+      </Text>
+      <Text style={s.amount}>{amount(due)} em aberto</Text>
+      {group.map((e) => (
+        <View key={e.id}>
+          <Text style={s.muted}>
+            {e.title} {e.part} · {amount(e.cents)}
+          </Text>
+          {e.payments?.map((p, i) => (
+            <Text key={i} style={s.muted}>
+              {dateText(localTime(p.day))} · Pago {amount(p.cash)} · Crédito{' '}
+              {amount(p.credit)}
+            </Text>
+          ))}
+          {e.paid && !e.payments?.length && (
+            <Text style={s.muted}>Paga em {dateText(localTime(e.paid))}</Text>
+          )}
+        </View>
+      ))}
+      {!!due && (!closed || !group.some((e) => e.payments?.length)) && (
+        <LinkText
+          label={closed ? 'Reabrir fatura' : 'Fechar fatura'}
+          press={() =>
+            set((d) => ({
+              ...d,
+              entries: d.entries.map((e) =>
+                group.includes(e) && e.pending ? { ...e, closed: !closed } : e,
+              ),
+            }))
+          }
+        />
+      )}
+      {advanced && (
+        <Choices
+          items={[
+            ...(due ? ['Pagar', 'Estorno'] : []),
+            ...(future.length ? ['Antecipar'] : []),
+          ]}
+          value={mode}
+          change={(v) => {
+            reset();
+            choose(v);
+          }}
+        />
+      )}
+      {!mode && closed && !!due && (
+        <LinkText
+          label="Registrar pagamento hoje"
+          press={() => choose('Integral')}
+        />
+      )}
+      {!!mode && (
+        <>
+          {mode === 'Antecipar' ? (
+            <>
+              <Text style={s.label}>Parcelas para quitar hoje</Text>
+              {future.map((e) => (
+                <LinkText
+                  key={e.id}
+                  label={
+                    (selected.includes(e.id) ? '✓ ' : '○ ') +
+                    e.title +
+                    ' ' +
+                    e.part +
+                    ' · ' +
+                    amount(outstanding(e))
+                  }
+                  press={() => {
+                    warn('');
+                    select(
+                      selected.includes(e.id)
+                        ? selected.filter((i) => i !== e.id)
+                        : [...selected, e.id],
+                    );
+                  }}
+                />
+              ))}
+              <Input
+                number
+                label="Desconto obtido (R$)"
+                value={discount}
+                change={(v) => {
+                  warn('');
+                  reduce(v);
+                }}
+              />
+              <Text style={s.muted}>Em branco, o desconto é R$ 0,00.</Text>
+              <Text style={s.body}>
+                Débito hoje ·{' '}
+                {advance.cash === null ? '—' : amount(advance.cash)}
+              </Text>
+            </>
+          ) : (
+            mode !== 'Integral' && (
+              <Input
+                number
+                label={
+                  mode === 'Estorno'
+                    ? 'Crédito na fatura (R$)'
+                    : 'Pagamento parcial ou total (R$)'
+                }
+                value={value}
+                change={(v) => {
+                  warn('');
+                  type(v);
+                }}
+              />
+            )
+          )}
+          {mode !== 'Integral' && (
+            <Text style={s.muted}>
+              {mode === 'Antecipar' ? 'Desconto máximo' : 'Valor máximo'} ·{' '}
+              {amount(total)}
+            </Text>
+          )}
+          <ErrorText text={error} />
+          <Action label={'Confirmar · ' + mode} press={apply} />
+          <LinkText label="Cancelar" press={reset} />
+        </>
+      )}
+    </View>
   );
 }

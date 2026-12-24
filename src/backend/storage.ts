@@ -3,6 +3,8 @@ import { calendarDay } from '../domain/ledger';
 import type { Account, Budget, Data, Entry, Goal } from '../domain/ledger';
 
 type Remote = {
+  labels: Data['labels'];
+  links?: Record<string, string[]>;
   cards: Data['cards'];
   tags: Data['tags'];
   custom: string[];
@@ -15,7 +17,12 @@ type Remote = {
   })[];
   budgets: (Omit<Budget, 'limit'> & { ceiling: number })[];
 };
-export type Snapshot = { legacy?: boolean; data: Data; revision: number };
+export type Snapshot = {
+  queue?: import('./offline').Mutation[];
+  legacy?: boolean;
+  data: Data;
+  revision: number;
+};
 function database() {
   if (!client) throw Error('missing_client');
   return client;
@@ -34,7 +41,10 @@ export async function loadData(): Promise<Snapshot> {
       legacy,
       revision: next,
       data: {
-        custom: [],
+        labels: data.labels,
+        cards: data.cards,
+        tags: data.tags,
+        custom: custom ?? [],
         accounts: [initial],
         entries: [],
         goals: [],
@@ -46,6 +56,7 @@ export async function loadData(): Promise<Snapshot> {
     legacy,
     revision,
     data: {
+      labels: data.labels,
       cards: data.cards,
       tags: data.tags,
       custom,
@@ -53,6 +64,7 @@ export async function loadData(): Promise<Snapshot> {
       goals,
       entries: entries.map(({ booked, destination, ...e }) => ({
         ...e,
+        labels: data.links?.[e.id] ?? [],
         to: destination ?? undefined,
         at: new Date(booked + 'T00:00:00').getTime(),
       })),
@@ -62,7 +74,7 @@ export async function loadData(): Promise<Snapshot> {
 }
 async function write(
   expected: number,
-  resource: keyof Data | 'batch' | 'invoice',
+  resource: keyof Data | 'batch' | 'invoice' | 'settle',
   payload: object,
   removing = false,
 ) {
@@ -84,6 +96,28 @@ export async function persist(
   { revision, data, legacy }: Snapshot,
   next: Data,
 ) {
+  if (next.labels !== data.labels) {
+    if (!data.labels) throw Error('migration');
+    const tag = next.labels?.find((t) => !data.labels?.includes(t));
+    const removed = data.labels.find((t) => !next.labels?.includes(t));
+    if (tag || removed) return write(revision, 'labels', tag || removed!, !tag);
+  }
+  if (next.entries !== data.entries) {
+    const existing = new Map(data.entries.map((e) => [e.id, e]));
+    const settlements = next.entries.filter(
+      (e) =>
+        (e.payments?.length || 0) > (existing.get(e.id)?.payments?.length || 0),
+    );
+    if (settlements.length) {
+      if (!data.labels) throw Error('migration');
+      return write(revision, 'settle', {
+        card: settlements[0].card,
+        items: settlements.map((e) => ({ id: e.id, ...e.payments!.at(-1) })),
+      });
+    }
+    if (!data.labels && next.entries.some((e) => e.labels?.length))
+      throw Error('migration');
+  }
   // A Fase 4.1 aceita campos desconhecidos e os descarta silenciosamente.
   if (legacy) {
     const changedEntries = next.entries.filter(

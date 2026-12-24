@@ -32,14 +32,14 @@ Na demonstração, usamos a árvore de controles do React Native DevTools com um
 
 No cliente Android de C, instrumentamos temporariamente o transporte do Supabase via depurador. Após receber HTTP 200 da primeira financas_sync, consumimos a resposta e lançamos erro de rede antes de devolvê-la à fila. Uma leitura separada confirmou uma despesa de R$ 8 e revisão avançada uma vez. O Android manteve um lote e saldo R$ 992. Reenvio pelo retry com o mesmo token recebeu 200, zerou a fila e preservou uma linha e uma única revisão adicional em relação à inicial. O transporte original foi restaurado. O teste simula perda da resposta após commit, sem corte físico de conexão. Nenhuma falha foi introduzida no código distribuído.
 
-A conta sintética C foi criada para substituir A no próximo QA. Testes por RPC com C, segunda sessão C e B confirmaram isolamento, conflito e compartilhamento. A preparação dos dados no Android utilizou o estado do app pelo depurador e a persistência normal. A e B não foram reinicializadas. Os lançamentos temporários foram removidos, as sessões encerradas e a agenda zerada. Ver dados de teste (local, `docs/supabase-qa.md`).
+A conta sintética C foi criada para substituir A no próximo QA. Testes por RPC com C, segunda sessão C e B confirmaram isolamento, conflito e compartilhamento. A preparação dos dados no Android utilizou o estado do app pelo depurador e a persistência normal. A e B não foram reinicializadas. Os lançamentos temporários foram removidos, as sessões encerradas e a agenda zerada. Ver [dados de teste](../supabase-qa.md).
 
 ## Verificações e infraestrutura
 
 - Lint e TypeScript passaram. npm test passou em 47/47 com quatro testes adicionais em tests/ledger.test.mjs. Expo Doctor passou em 20/20. A instalação do expo-dev-client via Expo registrou sete alertas npm, cinco moderados e dois altos. Nenhuma atualização forçada.
 - Chrome validou arquivos vazio e inválido, CSV, OFX, download e conteúdo do iframe de impressão. Os bundles Android e iOS foram exportados. Sem instalação em aparelho físico ou iOS.
 - BlueStacks recebeu MJ PDF, Thunderbird e FairEmail pelo F-Droid. O FairEmail resolveu o link mailto e solicitou uma identidade. Não configuramos conta pessoal, aceitamos contrato em nome do usuário nem enviamos mensagens. E01 ainda requer uma identidade de teste para conferir o destinatário no compositor.
-- Configurados app.json, eas.json, .easignore, package.json e lock para APK de desenvolvimento e APK interno qa com bundle. O identificador Android escolhido foi com.luisangelis.meubolso. Os dois APKs 1.0.0 foram gerados pelo EAS em @lhrangelis/financas e instalados no BlueStacks Android 9 x86_64. Procedimento em build Android (local, `docs/build-qa-android.md`).
+- Configurados app.json, eas.json, .easignore, package.json e lock para APK de desenvolvimento e APK interno qa com bundle. O identificador Android escolhido foi com.luisangelis.meubolso. Os dois APKs 1.0.0 foram gerados pelo EAS em @lhrangelis/financas e instalados no BlueStacks Android 9 x86_64. Procedimento em [build Android](../build-qa-android.md).
 
 ## Histórico dos APKs Android versionCode 1 em 23/12/2026
 
@@ -49,7 +49,7 @@ A conta sintética C foi criada para substituir A no próximo QA. Testes por RPC
 
 ## QA03-BG · Correção e reteste de 23/12/2026
 
-Use os APKs de código 2 (local, `docs/build-qa-android.md`) para a rodada 03. O nome da versão permanece 1.0.0. O teste foi realizado no BlueStacks Android 9 x86_64 sem biometria, com as contas sintéticas C e B e o Supabase de desenvolvimento.
+Use os [APKs de código 2](../build-qa-android.md) para a rodada 03. O nome da versão permanece 1.0.0. O teste foi realizado no BlueStacks Android 9 x86_64 sem biometria, com as contas sintéticas C e B e o Supabase de desenvolvimento.
 
 O temporizador de inatividade e o evento de segundo plano usavam a mesma saída da ação “Sair da conta”. Essa saída apagava tanto a sessão quanto as preferências e os agendamentos. A mudança distingue a causa da saída. Sem biometria, a sessão ainda é encerrada automaticamente, mas os avisos locais ficam agendados. O cancelamento remoto continua com a política anterior. Um novo titular remove da agenda e da bandeja os avisos financeiros de outros titulares. As preferências locais de C permitem renovar a agenda quando C volta a entrar.
 
