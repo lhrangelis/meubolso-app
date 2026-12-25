@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { client } from './backend/client';
 import { useLedger } from './state/ledger';
+import type { Account } from './domain/ledger';
 import { LinkText } from './shared';
 import { useTheme } from './theme';
 import { Action } from './ui';
@@ -22,7 +23,7 @@ type Schedule = {
 const outcomes: Record<string, string> = {
   current: 'Sem novos movimentos.',
   retry: 'Consulta adiada. Uma nova tentativa será feita automaticamente.',
-  review: 'Há uma divergência ou possível duplicidade. Abra Revisar 90 dias.',
+  review: 'Há movimentos para revisar. Abra Conciliação bancária para conferir.',
   connection: 'Confira o consentimento e a conexão no Passport.',
   failed: 'Falha de consulta. O servidor tentará novamente.',
 };
@@ -45,29 +46,30 @@ function describe(result: string | null, count: number) {
   return outcomes[result ?? ''] ?? 'Resultado indisponível.';
 }
 
-export function PluggyAutomation({ pending, verify, wait }: {
+export function PluggyAutomation({ linked, available, pending, verify, wait }: {
+  linked: Account[];
+  available: boolean;
   pending: string;
   verify: () => void;
   wait: (value: boolean) => void;
 }) {
   const busy = !!pending;
-  const { accounts, queued, status, refreshing, refresh } = useLedger();
+  const { queued, status, refreshing, refresh } = useLedger();
   const { s, color } = useTheme();
   const [schedule, setSchedule] = useState<Schedule>();
   const [diagnostics, toggle] = useState(false);
   const [history, showHistory] = useState(false);
   const [message, notify] = useState('');
   const [selected, select] = useState('');
-  const linked = accounts.filter(a => a.synced);
-  const blocked = busy || !!queued || status !== 'ready' || refreshing;
+  const blocked = busy || !!queued || status !== 'ready' || refreshing || !available;
 
-  async function request(action: 'status' | 'enable' | 'pause' | 'test_webhook') {
+  async function request(action: 'status' | 'enable' | 'pause' | 'test_webhook', account = schedule?.account) {
     if (!client || busy || (action === 'enable' && blocked)) return;
     wait(true);
     notify('');
     try {
       const response = await client.functions.invoke('pluggy-check', {
-        body: { action, account: selected },
+        body: { action, account },
       });
       if (action === 'test_webhook') {
         notify(probeResults[response.data?.code] ?? 'Teste inconclusivo. Confira a conexão e sua sessão.');
@@ -77,7 +79,7 @@ export function PluggyAutomation({ pending, verify, wait }: {
         notify('Use uma conta ativa, sem compartilhamento e com histórico importado.');
         return;
       }
-      if (response.error || response.data?.code !== 'automation') throw Error();
+      if (response.error || response.data?.code !== 'automation' || response.data.account !== account) throw Error();
       setSchedule(response.data);
       select('');
       if (action === 'status' && response.data.lastRun && !blocked) await refresh();
@@ -90,18 +92,19 @@ export function PluggyAutomation({ pending, verify, wait }: {
 
   return (
     <View>
-      {!!linked.length && (
-        <View style={s.line}>
-          <PluggyRow icon="swap" disabled={busy} expanded={!!schedule} label="Sincronização automática"
+      {linked.map(a => (
+        <View key={a.id} style={s.line}>
+          <PluggyRow icon="swap" disabled={busy} expanded={schedule?.account === a.id}
+            label={'Sincronização automática' + (linked.length > 1 ? ' · ' + a.name : '')}
             press={() => {
-              if (!schedule) return request('status');
-              setSchedule(undefined);
               showHistory(false);
               select('');
               notify('');
+              if (schedule?.account !== a.id) return request('status', a.id);
+              setSchedule(undefined);
             }} />
         </View>
-      )}
+      ))}
       {schedule && !!linked.length && (
         <View style={{ gap: 10, paddingBottom: 14 }}>
           <View style={s.spread}>
@@ -164,7 +167,7 @@ export function PluggyAutomation({ pending, verify, wait }: {
               <Action label="Confirmar ativação" disabled={blocked} press={() => request('enable')} />
               <LinkText label="Cancelar" disabled={busy} press={() => select('')} />
             </>
-          ) : linked.filter(a => !a.archived && (!schedule.account || schedule.account === a.id)).map(a => (
+          ) : linked.filter(a => !a.archived && schedule.account === a.id).map(a => (
             <Action key={a.id} label={'Ativar para ' + a.name} disabled={blocked} press={() => select(a.id)} />
           ))}
         </View>

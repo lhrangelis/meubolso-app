@@ -4,6 +4,7 @@ import type { Category } from './domain/ledger';
 
 import { useTheme } from './theme';
 const paths = {
+  bell: 'M18 9a6 6 0 0 0-12 0c0 7-3 7-3 8h18c0-1-3-1-3-8M10 21a3 3 0 0 0 4 0',
   moon: 'M20.5 14.3A9 9 0 0 1 9.7 3.5a9 9 0 1 0 10.8 10.8Z',
   sun: 'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 1v2m0 18v2M1 12h2m18 0h2M4.2 4.2l1.5 1.5m12.6 12.6 1.5 1.5M4.2 19.8l1.5-1.5M18.3 5.7l1.5-1.5',
   home: 'M3 10L12 3L21 10V21H15V14H9V21H3Z',

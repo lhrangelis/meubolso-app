@@ -37,7 +37,7 @@ const titles = {
   close: 'Fechamento de fatura hoje',
   week: 'Confira seus gastos dos últimos sete dias',
 };
-type Prefs = { enabled: AlertKind[]; remote: boolean; device: string };
+type Prefs = { enabled: AlertKind[]; remote: boolean; device: string; bank?: boolean };
 const key = (owner: string) => 'alerts.v1.' + owner;
 async function read(owner: string): Promise<Prefs | null> {
   const raw = await AsyncStorage.getItem(key(owner));
@@ -58,12 +58,14 @@ async function remote(
   device: string,
   items: ReturnType<typeof calendarAlerts>,
   token = '',
+  bank = false,
 ) {
   if (!client) throw Error();
-  const { error } = await client.rpc('financas_alerts', {
+  const { error } = await client.rpc('financas_alert_settings', {
     device_id: device,
     items,
     push_token: token,
+    bank_enabled: bank,
   });
   if (error) throw error;
 }
@@ -109,7 +111,8 @@ async function update(
     Number(Platform.Version),
     isRunningInExpoGo(),
   );
-  if (prefs.enabled.length) {
+  const enabled = prefs.enabled.length > 0 || (prefs.remote && prefs.bank);
+  if (enabled) {
     if (channelId) {
       await alertStep('channel', async () => {
         const channel = await N.setNotificationChannelAsync(channelId, {
@@ -128,12 +131,12 @@ async function update(
     });
   }
   const items = calendarAlerts(entries, cards, prefs.enabled);
-  if (prefs.remote && prefs.enabled.length) {
+  if (prefs.remote && enabled) {
     await alertStep('remote', async () => {
       const projectId = process.env.EXPO_PUBLIC_EAS_PROJECT_ID;
       if (!projectId) throw Error();
       const token = (await N.getExpoPushTokenAsync({ projectId })).data;
-      await remote(prefs.device, items, token);
+      await remote(prefs.device, items, token, prefs.bank);
     });
   } else if (old?.remote)
     await alertStep('remote', () => remote(old.device, []));
@@ -198,7 +201,7 @@ export function Listener() {
           router.push({ pathname: '/despesa', params: { id: data.entry } });
         } else if (data.kind === 'week')
           router.push({ pathname: '/dashboard', params: { week: '1' } });
-        else if (data.kind === 'due' || data.kind === 'close')
+        else if (data.kind === 'due' || data.kind === 'close' || data.kind === 'bank')
           router.push('/contas');
       },
     );
@@ -236,12 +239,13 @@ export function Alerts() {
     try {
       const next = {
         ...choice,
-        remote: choice.remote && !!choice.enabled.length,
+        remote: choice.remote && (!!choice.enabled.length || !!choice.bank),
+        bank: choice.remote && !!choice.bank,
       };
       await run(() => update(owner, entries, cards ?? [], next));
       set(undefined);
       notify(
-        next.enabled.length ? 'Alertas configurados.' : 'Alertas desativados.',
+        next.enabled.length || next.bank ? 'Alertas configurados.' : 'Alertas desativados.',
       );
     } catch (error) {
       notify(
@@ -287,11 +291,20 @@ export function Alerts() {
             );
           })}
           {!previewOnly && !!process.env.EXPO_PUBLIC_EAS_PROJECT_ID && (
-            <Choices
-              items={['Local', 'Remoto']}
-              value={prefs.remote ? 'Remoto' : 'Local'}
-              change={(v) => set({ ...prefs, remote: v === 'Remoto' })}
-            />
+            <>
+              <Choices
+                items={['Local', 'Remoto']}
+                value={prefs.remote ? 'Remoto' : 'Local'}
+                change={(v) => set({ ...prefs, remote: v === 'Remoto' })}
+              />
+              {prefs.remote && (
+                <>
+                  <LinkText label={(prefs.bank ? '✓ ' : '○ ') + 'Avisos do Open Finance'}
+                    press={() => set({ ...prefs, bank: !prefs.bank })} />
+                  <Text style={s.muted}>O envio remoto requer o serviço de notificações ativo. O aviso não mostra valores nem instituições.</Text>
+                </>
+              )}
+            </>
           )}
           {previewOnly ? (
             <AlertPreview items={calendarAlerts(entries, cards ?? [], prefs.enabled)} />

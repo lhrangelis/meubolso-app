@@ -7,6 +7,7 @@ import { Choices, LinkText } from './shared';
 import { Action } from './ui';
 import { RememberRule } from './pluggy-rules';
 import { validRule } from './domain/bank-rules';
+import { needsReview, possibleRefund } from './domain/reconciliation';
 
 export type Statement = {
   token: string;
@@ -81,6 +82,7 @@ export function PluggyStatement({ packet, blocked, busy, cancel, submit }: {
   const additions = summary.categories.filter(name => name !== 'Outros' && !tags.some(t => t.name === name));
   const visible = rows.filter(row => {
     const category = decisions[row.key] ?? row.category;
+    if (filter === 'Para conferir') return needsReview(row);
     if (filter === 'Outros') return category === 'Outros';
     if (filter === 'Pix e transferências') return !!category && (row.own || /^(Pix |Transferências )/.test(category));
     return true;
@@ -132,7 +134,7 @@ export function PluggyStatement({ packet, blocked, busy, cancel, submit }: {
           {unresolved > 0 && <Text style={s.label}>Revise {unresolved} possíveis duplicidades em Todas.</Text>}
           {!confirming && (
             <>
-              <Choices items={['Todas', 'Outros', 'Pix e transferências']} value={filter}
+              <Choices items={['Todas', ...(rows.some(needsReview) ? ['Para conferir'] : []), 'Outros', 'Pix e transferências']} value={filter}
                 change={value => { setFilter(value); turn(0); edit(''); }} />
               {!visible.length && <Text style={s.muted}>Nenhum movimento neste filtro.</Text>}
             </>
@@ -159,9 +161,13 @@ export function PluggyStatement({ packet, blocked, busy, cancel, submit }: {
                   Pluggy · {row.group || row.categoryId || 'Sem categoria'}{row.operation ? ' · ' + row.operation : ''}
                 </Text>
                 {row.own && <Text style={s.muted}>Possível transferência própria. Se já registrou a transferência, confira a duplicidade. Se importar, revise as duas pontas em Transferências próprias.</Text>}
+                {possibleRefund(row) && <Text style={s.muted}>Possível estorno. Confira a operação original antes de importar este movimento separado.</Text>}
+                {row.category === 'Fatura de cartão' && <Text style={s.muted}>Confira se o pagamento desta fatura já consta no MeuBolso.</Text>}
                 {row.match && (
                   <>
-                    <Text style={s.muted}>Mesmo valor e data de “{row.match}”. São movimentos diferentes?</Text>
+                    <Text style={s.muted}>Mesmo valor, data e direção no extrato · {row.matches.slice(0, 3).join(' · ')}
+                      {row.matches.length > 3 ? ' e mais ' + (row.matches.length - 3) : ''}</Text>
+                    <Text style={s.muted}>Escolha Já registrado somente se o movimento já estiver no saldo.</Text>
                     <Choices items={['Importar', 'Já registrado']}
                       value={selected === undefined ? '' : selected ? 'Importar' : 'Já registrado'}
                       change={v => update(v === 'Importar' ? row.category : '')} />

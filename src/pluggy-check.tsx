@@ -1,13 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { openURL } from 'expo-linking';
 import { Text, View } from 'react-native';
 import { client } from './backend/client';
 import { balance } from './domain/ledger';
 import { importedFor } from './domain/bank-transfers';
 import { PluggyTransfers } from './pluggy-transfers';
+import { PluggyReconcile, type Reconciliation } from './pluggy-reconcile';
 import { PluggyRules, ruleMessages } from './pluggy-rules';
 import { useLedger } from './state/ledger';
-import { Card, Input, LinkText } from './shared';
+import { Card, Choices, Input, LinkText } from './shared';
 import { useTheme } from './theme';
 import { Action } from './ui';
 import { PluggyStatement, type Statement } from './pluggy-statement';
@@ -17,8 +18,9 @@ import { PluggyDisconnect } from './pluggy-disconnect';
 
 const messages: Record<string, string> = {
   ...ruleMessages,
+  source_missing: 'Esta conexão não está configurada no servidor. Confira o Item ID no Passport sem substituir os outros vínculos.',
   transactions: 'Não foi possível validar todo o extrato. Nada foi importado.',
-  changed: 'O banco alterou um movimento já tratado. Confira o extrato antes de continuar.',
+  changed: 'O banco alterou um movimento já tratado. Abra Conciliação bancária para comparar os dados.',
   conflict: 'Dados alterados. Atualize o MeuBolso e consulte novamente.',
   expired: 'Prévia expirada. Consulte os saldos novamente.',
   linked: 'Já existe um vínculo. Atualize seus dados.',
@@ -43,6 +45,11 @@ const messages: Record<string, string> = {
 const failure = 'Verificação indisponível. Confira a rede e o servidor.';
 
 type Bank = { token: string; cents: number; suffix: string; account: string | null };
+type Directory = {
+  names: string[];
+  invalidExtras: boolean;
+  links: { account: string; institution: string; available: boolean }[];
+};
 
 export function PluggyCheck() {
   const { s, color } = useTheme();
@@ -50,23 +57,50 @@ export function PluggyCheck() {
   const busy = !!pending;
   const [message, setMessage] = useState('');
   const [manage, setManage] = useState(false);
+  const [directory, setDirectory] = useState<Directory>();
+  const [directoryError, failed] = useState(false);
+  const [version, reload] = useState(0);
+  const [institution, selectBank] = useState('Mercado Pago');
+  const [adding, setAdding] = useState(false);
   const [transfers, showTransfers] = useState(false);
   const [rules, showRules] = useState(false);
   const [disconnect, setDisconnect] = useState('');
   const [statement, review] = useState<Statement>();
+  const [report, reconcile] = useState<Reconciliation>();
   const { accounts, entries, amount, queued, revision, refresh, refreshing, refreshFailed, status } = useLedger();
   const [preview, show] = useState<{ balances: Bank[]; checked: string; revision: number }>();
   const [selection, choose] = useState<{ bank: Bank; account: string | null }>();
   const [name, rename] = useState('Mercado Pago');
-  const blocked = busy || refreshing || !!queued || status !== 'ready';
-  const linkedAccounts = accounts.filter(a => a.synced && !a.archived);
-  const hasBankData = linkedAccounts.length > 0 || entries.some(e => e.pair || e.id.startsWith('of:'));
+  const linkedIds = JSON.stringify(accounts.filter(a => a.synced).map(a => a.id));
+  useEffect(() => {
+    let current = true;
+    async function load() {
+      try {
+        const response = await client?.functions.invoke('pluggy-check', { body: { action: 'institutions' } });
+        if (response?.error || response?.data?.code !== 'institutions') throw Error();
+        if (current) {
+          setDirectory(response.data);
+          failed(false);
+        }
+      } catch {
+        if (current) failed(true);
+      }
+    }
+    void load();
+    return () => { current = false; };
+  }, [linkedIds, version]);
+  const names = [...new Set([...(directory?.names ?? []), ...(directory?.links.map(l => l.institution) ?? [])])];
+  const available = directory?.names.includes(institution);
+  const blocked = busy || refreshing || !!queued || status !== 'ready' || !directory || directoryError;
+  const linked = accounts.filter(a => a.synced && directory?.links.some(l => l.account === a.id && l.institution === institution));
+  const linkedAccounts = linked.filter(a => !a.archived);
+  const hasBankData = accounts.some(a => a.synced) || entries.some(e => e.pair || e.id.startsWith('of:'));
   const target = accounts.find(a => a.id === selection?.account);
   const departing = accounts.find(a => a.synced && a.id === disconnect);
   const reconnect = !!selection?.bank.account;
   const duplicate = accounts.some(a => a.name.toLowerCase() === name.trim().toLowerCase());
   const changed = preview && preview.revision !== revision;
-  async function verify(action: 'accounts' | 'link' | 'check' | 'statement' | 'import' | 'disconnect', account?: string, choices?: Record<string, unknown>) {
+  async function verify(action: 'accounts' | 'link' | 'check' | 'statement' | 'reconcile' | 'import' | 'disconnect', account?: string, choices?: Record<string, unknown>) {
     if (!client || blocked) return;
     setPending(action);
     setMessage('');
@@ -74,10 +108,10 @@ export function PluggyCheck() {
       const { data, error } = await client.functions.invoke('pluggy-check', {
         body: action === 'disconnect' ? { ...choices, action, account, revision } : action === 'import' ? {
           action, account, revision: statement?.revision, packet: statement, choices,
-        } : action === 'statement' ? { action, account, revision } : action === 'link' ? {
+        } : action === 'statement' || action === 'reconcile' ? { action, account, revision } : action === 'link' ? {
           action: reconnect ? 'reconnect' : action, revision: preview?.revision, account: selection?.account,
           token: selection?.bank.token, cents: selection?.bank.cents, name: name.trim(),
-        } : action === 'accounts' ? { action } : {},
+        } : action === 'accounts' ? { action, institution } : { institution },
       });
       const response = error?.context;
       const code = error
@@ -85,18 +119,24 @@ export function PluggyCheck() {
           ? 'session'
           : (await response?.json())?.code
         : data?.code;
+      if (code === 'reconciled' && !error) {
+        reconcile(data);
+        return;
+      }
       if (code === 'statement' && !error) {
         show(undefined);
         review(data.packet);
         return;
       }
       if (code === 'imported' && !error) {
+        reconcile(undefined);
         review(undefined);
         await refresh();
         setMessage(data.count + ' lançamentos importados. Confira o Extrato.');
         return;
       }
       if (code === 'preview' && !error) {
+        if (data.institution !== institution) throw Error();
         show({ balances: data.balances, checked: data.checked, revision });
         choose(undefined);
         return;
@@ -125,7 +165,11 @@ export function PluggyCheck() {
     }
   }
   if (rules) return <PluggyRules close={() => showRules(false)} />;
-  if (transfers) return <PluggyTransfers close={() => showTransfers(false)} />;
+  if (transfers) return <PluggyTransfers scope={report} close={() => showTransfers(false)} />;
+  if (report && !statement) return (
+    <PluggyReconcile report={report} review={review} transfers={() => showTransfers(true)}
+      close={() => reconcile(undefined)} />
+  );
   if (departing) return (
     <PluggyDisconnect account={departing} busy={busy} blocked={blocked || refreshFailed} message={message}
       cancel={() => { setDisconnect(''); setMessage(''); }}
@@ -145,13 +189,32 @@ export function PluggyCheck() {
         <Text style={s.title}>Open Finance</Text>
         <Text style={s.muted}>via Pluggy</Text>
       </View>
+      {!directory && !directoryError && <Text style={s.muted}>Carregando instituições…</Text>}
+      {directoryError && (
+        <LinkText label="Não foi possível listar instituições · Tentar novamente" press={() => reload(v => v + 1)} />
+      )}
+      {directory?.invalidExtras && <Text style={s.muted}>Confira a configuração das instituições adicionais no Supabase.</Text>}
+      {!busy && !preview && names.length > 1 && (
+        <Choices items={names} value={institution} change={value => {
+          selectBank(value);
+          setMessage('');
+          setManage(false);
+          setAdding(false);
+        }} />
+      )}
+      {directory && !available && <Text style={s.muted}>{messages.source_missing}</Text>}
+      {!!directory && (
       <View style={{ backgroundColor: color.canvas, padding: 14, gap: 14, borderRadius: 14 }}>
         <View style={s.row}>
-          <View style={[s.square, { backgroundColor: '#D9F3FF', borderRadius: 21 }]}>
-            <Text accessible={false} style={[s.body, { color: '#005684' }]}>MP</Text>
+          <View style={[s.square, { borderRadius: 21 },
+            institution === 'Mercado Pago' && { backgroundColor: '#D9F3FF' },
+            institution === 'Nubank' && { backgroundColor: '#EFE0FF' }]}>
+            <Text accessible={false} style={[s.body, { color: institution === 'Mercado Pago' ? '#005684' : institution === 'Nubank' ? '#7020A8' : color.dark }]}>
+              {institution === 'Mercado Pago' ? 'MP' : institution.slice(0, 2).toUpperCase()}
+            </Text>
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={s.body}>Mercado Pago</Text>
+            <Text style={s.body}>{institution}</Text>
             <Text style={[s.muted, linkedAccounts.length > 0 && { color: color.dark }]}>
               {linkedAccounts.length > 1 ? 'Contas vinculadas' : linkedAccounts.length ? 'Conta vinculada' : 'Sem vínculo ativo'}
             </Text>
@@ -161,19 +224,20 @@ export function PluggyCheck() {
           const count = importedFor(entries, a.id).length;
           return (
             <View key={a.id} style={[s.line, { paddingTop: 12, gap: 3 }]}>
-              <Text style={s.muted}>Saldo no MeuBolso{a.name !== 'Mercado Pago' ? ' · ' + a.name : ''}</Text>
+              <Text style={s.muted}>Saldo no MeuBolso{a.name !== institution ? ' · ' + a.name : ''}</Text>
               <Text style={[s.amount, { fontSize: 26 }]}>{amount(balance(a, entries))}</Text>
               <Text style={s.muted}>{count === 1 ? '1 lançamento importado' : count + ' lançamentos importados'}</Text>
             </View>
           );
         })}
       </View>
+      )}
       {!!queued && <Text style={s.muted}>Envie os lançamentos pendentes antes de continuar.</Text>}
       {refreshFailed && <Text style={s.muted}>Atualize o MeuBolso para conferir os dados salvos.</Text>}
       {!selection && (
         <PluggyRow primary icon="bank"
           label={pending === 'accounts' ? 'Consultando…' : 'Consultar contas e saldos'}
-          disabled={blocked}
+          disabled={blocked || !available}
           press={() => verify('accounts')}
         />
       )}
@@ -185,6 +249,7 @@ export function PluggyCheck() {
       {preview && (
         <Text style={s.muted}>
           Consulta em {new Date(preview.checked).toLocaleString('pt-BR')} · Prévia válida por 10 minutos
+          {'\n'}O nome da instituição vem da configuração. Confira a conta e o saldo no Meu Pluggy antes de vincular.
         </Text>
       )}
       {preview?.balances.length === 0 && <Text style={s.body}>Nenhuma conta em reais disponível.</Text>}
@@ -193,7 +258,7 @@ export function PluggyCheck() {
         const linked = accounts.find(a => a.id === bank.account);
         return (
           <View key={bank.token} style={{ gap: 6, padding: 14, borderRadius: 12, backgroundColor: color.mint }}>
-            <Text style={s.label}>Saldo na Pluggy · referência {bank.suffix}</Text>
+            <Text style={s.label}>{institution} · referência {bank.suffix}</Text>
             <Text style={[s.amount, { fontSize: 23 }]}>{amount(bank.cents)}</Text>
             {linked && !linked.synced ? (
               linked.archived ? <Text style={s.muted}>Reative a conta {linked.name} antes de reconectar.</Text>
@@ -208,12 +273,12 @@ export function PluggyCheck() {
               <Text style={s.muted}>Vínculo existente. Atualize o MeuBolso.</Text>
             ) : !blocked && (
               <>
-                {accounts.filter(a => !a.archived && !a.synced).map(a => (
+                {accounts.filter(a => !a.archived && !a.synced && !directory?.links.some(l => l.account === a.id)).map(a => (
                   <LinkText key={a.id} label={'Vincular a ' + a.name}
                     press={() => choose({ bank, account: a.id })} />
                 ))}
                 <LinkText label="Criar conta com este saldo"
-                  press={() => choose({ bank, account: null })} />
+                  press={() => { rename(institution); choose({ bank, account: null }); }} />
               </>
             )}
           </View>
@@ -252,7 +317,15 @@ export function PluggyCheck() {
         <View>
           {linkedAccounts.map(a => (
             <View key={a.id} style={s.line}>
-              <PluggyRow icon="list" disabled={blocked}
+              {!preview && (
+                <View>
+                  <PluggyRow icon="bank" disabled={blocked || refreshFailed || !available}
+                    label={pending === 'reconcile' ? 'Comparando…' : 'Conciliação bancária' + (linkedAccounts.length > 1 ? ' · ' + a.name : '')}
+                    press={() => verify('reconcile', a.id)} />
+                  <View style={s.line} />
+                </View>
+              )}
+              <PluggyRow icon="list" disabled={blocked || !available}
                 label={pending === 'statement' ? 'Preparando extrato…' : 'Revisar 90 dias' + (linkedAccounts.length > 1 ? ' · ' + a.name : '')}
                 press={() => verify('statement', a.id)} />
             </View>
@@ -274,7 +347,7 @@ export function PluggyCheck() {
                 <View style={{ gap: 10, paddingBottom: 12 }}>
                   <Text style={s.label}>Autorização e consentimento</Text>
                   <Text style={s.muted}>
-                    Confira o consentimento do Mercado Pago no Meu Pluggy. A autorização de acesso do aplicativo é separada.
+                    Confira o consentimento de {institution} no Meu Pluggy. A autorização de acesso do aplicativo é separada.
                   </Text>
                   <LinkText label="Abrir Meu Pluggy" press={() => openURL('https://meu.pluggy.ai').catch(() => setMessage('Abra meu.pluggy.ai no navegador.'))} />
                   <Text style={s.muted}>
@@ -283,8 +356,8 @@ export function PluggyCheck() {
                   </Text>
                   <LinkText label="Como renovar o acesso" press={() => openURL('https://docs.pluggy.ai/pt/docs/guides/meu-pluggy-personal-use').catch(() => setMessage('Não foi possível abrir o guia da Pluggy.'))} />
                   <LinkText label={pending === 'check' ? 'Verificando…' : 'Verificar autorização'}
-                    disabled={blocked} press={() => verify('check')} />
-                  {accounts.filter(a => a.synced).map(a => (
+                    disabled={blocked || !available} press={() => verify('check')} />
+                  {linked.map(a => (
                     <LinkText key={a.id} danger label={'Desvincular ' + a.name} disabled={blocked || refreshFailed}
                       press={() => { setMessage(''); setDisconnect(a.id); }} />
                   ))}
@@ -292,8 +365,24 @@ export function PluggyCheck() {
               )}
             </View>
           )}
-          {!preview && <PluggyAutomation pending={pending}
+          {!preview && !!directory && <PluggyAutomation key={institution + JSON.stringify(linked.map(a => a.id))}
+            linked={linked} available={!!available} pending={pending}
             wait={value => setPending(value ? 'automation' : '')} verify={() => verify('check')} />}
+          {!preview && (
+            <View style={s.line}>
+              <PluggyRow icon="bank" label="Adicionar instituição" expanded={adding} disabled={busy}
+                press={() => setAdding(!adding)} />
+              {adding && (
+                <View style={{ gap: 10 }}>
+                  <Text style={s.muted}>
+                    Conecte o banco no Meu Pluggy e inclua a conexão no Acesso à API. Cadastre o novo Item ID no segredo PLUGGY_EXTRA_ITEMS do Supabase. Mantenha o Item ID original.
+                  </Text>
+                  <LinkText label="Abrir Meu Pluggy" press={() => openURL('https://meu.pluggy.ai').catch(() => setMessage('Abra meu.pluggy.ai no navegador.'))} />
+                  <LinkText label="Atualizar instituições" press={() => { reload(v => v + 1); setMessage(''); }} />
+                </View>
+              )}
+            </View>
+          )}
         </View>
       )}
       {!!message && <Text accessibilityLiveRegion="polite" style={s.muted}>{message}</Text>}

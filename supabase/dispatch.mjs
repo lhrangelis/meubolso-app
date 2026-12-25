@@ -2,7 +2,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { randomUUID } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
-const body={week:'Confira seus gastos dos últimos sete dias',close:'Fechamento de fatura hoje',due:'Fatura vence hoje',bill:'Conta vence amanhã'}
+const body={week:'Confira seus gastos dos últimos sete dias',close:'Fechamento de fatura hoje',due:'Fatura vence hoje',bill:'Conta vence amanhã',bank:'Há uma atualização no MeuBolso. Abra o aplicativo para conferir.'}
 export async function dispatch(db,send,access){
  const batch_id=randomUUID()
  async function call(done){
@@ -13,7 +13,7 @@ export async function dispatch(db,send,access){
  const jobs=await call(false)
  if(!jobs.length)return
  const response=await send('https://exp.host/--/api/v2/push/send',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+access},
- body:JSON.stringify(jobs.map(({owner,kind,entry,token})=>({to:token,channelId:'finance',title:'MeuBolso',body:body[kind],data:{owner,kind,entry}})))})
+ body:JSON.stringify(jobs.map(({owner,kind,entry,token})=>({to:token,channelId:'finance',title:'MeuBolso',body:body[kind],data:kind==='bank'?{owner,kind}:{owner,kind,entry}})))})
  if(!response.ok)throw Error('Envio indisponível')
  const {data}=await response.json()
  if(data?.length!==jobs.length)throw Error('Resposta incompleta')

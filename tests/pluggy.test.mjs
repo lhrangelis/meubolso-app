@@ -6,6 +6,7 @@ import { createHmac } from 'node:crypto';
 import { combineTransfers, importedFor, transferGroups } from '../src/domain/bank-transfers.ts';
 import { balance, totals } from '../src/domain/ledger.ts';
 import { validRule, ruleMatches } from '../src/domain/bank-rules.ts';
+import { reconciliationSummary, scopedTransfers, needsReview } from '../src/domain/reconciliation.ts';
 import { bankOptions, bankSummary, reviewBankRows } from '../src/domain/ledger.ts';
 
 const owner = '00000000-0000-4000-8000-000000000001';
@@ -19,7 +20,7 @@ const vars = {
 };
 const connected = { id: item, connector: { id: 200, name: 'MeuPluggy' }, status: 'UPDATED' };
 
-async function probe({ id = owner, result = connected, claim = true, auth = true, config = vars, input = {}, rows = [], pages = [] } = {}) {
+async function probe({ id = owner, result = connected, claim = true, auth = true, config = vars, input = {}, rows = [], pages = [], provider = item, source } = {}) {
   const calls = [];
   const request = new Request('https://db.invalid', {
     method: 'POST', headers: auth ? { authorization: 'Bearer personal' } : {},
@@ -30,6 +31,13 @@ async function probe({ id = owner, result = connected, claim = true, auth = true
     assert.equal(opts.redirect, 'error');
     if (url.endsWith('/auth/v1/user')) return Response.json({ id });
     if (url.endsWith('/pluggy_claim')) return Response.json(claim);
+    if (url.endsWith('/pluggy_consent_notice')) {
+      const args = JSON.parse(opts.body);
+      assert.equal(args.p_owner,owner);
+      assert.match(args.p_source,/^[0-9a-f]{64}$/);
+      return Response.json(true);
+    }
+    if (url.endsWith('/pluggy_sources')) return Response.json([{account:'local',institution:'Nubank',source}]);
     if (url.endsWith('/pluggy_rules')) {
       const args = JSON.parse(opts.body);
       assert.equal(args.p_owner,owner);
@@ -66,9 +74,15 @@ async function probe({ id = owner, result = connected, claim = true, auth = true
       assert.equal(args.p_owner, owner);
       assert.equal(args.p_account, 'local');
       if (args.p_mode === 'lookup') return Response.json({
+        source,
         hash: Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(bank.id))).toString('hex'),
       });
       if (args.p_mode === 'commit') return Response.json({code:'expired'});
+      if (args.p_mode === 'reconcile') {
+        assert.equal(args.p_packet.balance, -1029);
+        assert.equal(args.p_packet.rows[0].title, 'Café');
+        return Response.json({code:'reconciled',matched:1,packet:null});
+      }
       return Response.json({code:'statement',packet:args.p_packet});
     }
     if (url.startsWith('https://api.pluggy.ai/v2/transactions?')) {
@@ -83,19 +97,20 @@ async function probe({ id = owner, result = connected, claim = true, auth = true
       assert.match(args.p_item, /^[0-9a-f]{64}$/);
       return Response.json('linked_ok');
     }
-    if (url === 'https://api.pluggy.ai/accounts?itemId=' + item + '&type=BANK') {
+    if (url === 'https://api.pluggy.ai/accounts?itemId=' + provider + '&type=BANK') {
       return Response.json({ results: rows });
     }
     if (url.endsWith('/pluggy_preview')) {
       const args = JSON.parse(opts.body);
       assert.equal(args.p_owner, owner);
+      if (source) assert.equal(args.p_rows[0].source,source);
       return Response.json(args.p_rows.map(({ hash }) => ({ hash, token: 'preview', account: null })));
     }
     if (url === 'https://api.pluggy.ai/auth') {
       assert.deepEqual(JSON.parse(opts.body), { clientId: 'client', clientSecret: 'private' });
       return Response.json({ apiKey: 'sensitive' });
     }
-    if (url === 'https://api.pluggy.ai/items/' + item) {
+    if (url === 'https://api.pluggy.ai/items/' + provider) {
       assert.equal(opts.headers['X-API-KEY'], 'sensitive');
       return Response.json(result);
     }
@@ -166,6 +181,21 @@ test('Transferências: Pix de um centavo mantém os dois saldos e não infla rec
   for (const change of [{account:'mp'},{cents:2},{at:credit.at+86400000},{pending:true},{card:'1'},{series:'1'},{payments:[{}]}])
     assert.equal(transferGroups([debit,{...credit,...change}],active).length,0);
 });
+test('Avisos: sinaliza validade próxima após verificar a conexão e não expõe dados na mensagem remota', async () => {
+  const consentExpiresAt=new Date(Date.now()+2*86400000).toISOString();
+  assert.deepEqual(await probe({result:{...connected,consentExpiresAt}}),[200,{code:'verified',consentExpiresAt},6]);
+  const {dispatch}=await import('../supabase/dispatch.mjs');
+  let payload;
+  await dispatch({rpc:async(_,args)=>({data:args.done?[]:[{owner,kind:'bank',entry:'sensitive',token:'token'}]})},
+    async(_,options)=>{
+      payload=JSON.parse(options.body)[0];
+      return Response.json({data:[{status:'ok'}]});
+    },'test');
+  assert.deepEqual(payload.data,{owner,kind:'bank'});
+  assert.equal(payload.body,'Há uma atualização no MeuBolso. Abra o aplicativo para conferir.');
+  assert.equal(payload.channelId,'finance');
+});
+
 test('Pluggy: distingue autorização expirada, login e data de validade sem expor erros do banco', async () => {
   for (const [change,code] of [
     [{consentExpiresAt:'2025-01-01T00:00:00Z'},'consent_expired'],
@@ -214,6 +244,61 @@ const movement = {
   date:new Date(Date.now()-86400000).toISOString(), currencyCode:'BRL', description:'Café', category:'Food',
 };
 const cursor = '?accountId=' + bank.id + '&after=a%2Fb';
+test('Instituições: credenciais extras ficam no servidor e a conta define o item usado pelo extrato',async()=>{
+  const provider='00000000-0000-4000-8000-000000000011';
+  const source=Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(provider))).toString('hex');
+  const config={...vars,PLUGGY_EXTRA_ITEMS:JSON.stringify({Nubank:provider})};
+  const nu={config,provider,source,result:{...connected,id:provider},rows:[{...bank,itemId:provider}]};
+  const input={action:'institutions'};
+  assert.deepEqual(await probe({...nu,input,id:item}),[403,{code:'forbidden'},1]);
+  const [,directory]=await probe({...nu,input});
+  assert.deepEqual(directory.names,['Mercado Pago','Nubank']);
+  assert.deepEqual(directory.links,[{account:'local',institution:'Nubank',available:true}]);
+  const [,preview]=await probe({...nu,input:{action:'accounts',institution:'Nubank',itemId:item}});
+  assert.equal(preview.institution,'Nubank');
+  assert.equal(preview.balances[0].cents,-1029);
+  for (const secret of [provider,source,bank.id,item]) assert.ok(!JSON.stringify([preview,directory]).includes(secret));
+  const [,statement]=await probe({...nu,input:{...query,institution:'Mercado Pago'},pages:[{results:[movement],next:null}]});
+  assert.equal(statement.code,'statement');
+  assert.deepEqual(await probe({...nu,input:query,config:vars}),[409,{code:'source_missing'},2]);
+  assert.deepEqual(await probe({...nu,input:{action:'accounts',institution:'Outro'}}),[409,{code:'source_missing'},1]);
+  assert.equal((await probe({...nu,input:{action:'accounts',institution:'Nubank'},rows:[bank]}))[1].code,'accounts');
+  for(const extra of ['not-json',JSON.stringify({Nubank:item}),JSON.stringify({Nubank:'inválido'})]){
+    const bad={...vars,PLUGGY_EXTRA_ITEMS:extra};
+    assert.equal((await probe({config:bad,input}))[1].invalidExtras,true);
+    assert.equal((await probe({config:bad}))[1].code,'verified');
+  }
+});
+test('Conciliação: só o titular consulta, sem aceitar saldo ou extrato do cliente', async () => {
+  const input={...query,action:'reconcile',packet:{balance:0,rows:[]}};
+  assert.deepEqual(await probe({input,id:item}),[403,{code:'forbidden'},1]);
+  assert.deepEqual(await probe({input:{...input,revision:-1}}),[400,{code:'invalid'},1]);
+  assert.deepEqual(await probe({input,claim:false}),[429,{code:'wait'},3]);
+  const [status,data]=await probe({input,rows:[bank],pages:[{results:[movement],next:null}]});
+  assert.deepEqual([status,data],[200,{code:'reconciled',matched:1,packet:null}]);
+});
+
+test('Conciliação: saldo total, Pix, duplicidade, estorno e conta de destino no período',()=>{
+  const mp={id:'mp',opening:44001}, nu={id:'nu',opening:0}, other={id:'outra',opening:0};
+  const accounts=[mp,nu,other];
+  const day='2026-12-24', at=new Date(day+'T00:00:00').getTime();
+  const entry={account:mp.id,kind:'Despesa',at,cents:1,id:'of:pix',title:'Pix enviado'};
+  const receipt={...entry,id:'recebido',account:nu.id,kind:'Receita',title:'Pix recebido'};
+  const entries=[entry,receipt,{...receipt,id:'outro',account:other.id},
+    {...receipt,id:'pendente',pending:true},{...entry,id:'antigo',account:nu.id,at:at-86400000}];
+  const report={from:day,to:day,balance:0,packet:null};
+  const summary=reconciliationSummary(report,nu,accounts,entries,[]);
+  assert.deepEqual([summary.current,summary.difference,summary.transfers,summary.local.length],[0,0,1,1]);
+  assert.deepEqual(scopedTransfers(entries,accounts,{...report,account:'nu'})[0].credits,[receipt]);
+  const rows=[{day,cents:1,title:'Pix',group:'Same person transfer',key:'a'},
+    {day,cents:10,title:'Estorno',group:'Refund',key:'b'}];
+  const next=reconciliationSummary({...report,balance:10,packet:{rows}},nu,accounts,entries,[]);
+  assert.deepEqual([next.duplicates,next.own,next.refunds,next.difference,next.projected],[1,1,1,10,11]);
+  assert.equal(reviewBankRows(rows,'nu',entries,[]).filter(needsReview).length,2);
+  const paired=combineTransfers([entry,receipt],{[entry.id]:receipt.id});
+  const [duplicate]=reviewBankRows(rows,'nu',[...paired,{...receipt,id:'outro',title:'Depósito'}],[]);
+  assert.deepEqual(duplicate.matches,['Pix recebido','Depósito']);
+});
 test('Pluggy: duas páginas, 90 dias, repetição, compra igual, agendamento e centavos', async () => {
   const pages = [
     {results:[{...movement,categoryId:'05080000',operationType:'PIX',merchant:{businessName:'Café',cnpj:'private-tax-id'}}, {...movement,id:'scheduled',status:'PENDING'}],next:cursor},
@@ -246,6 +331,30 @@ test('Pluggy: não entrega lote parcial, cursor externo ou movimento inconsisten
   }
   const [status,data] = await probe({input:query,rows:[bank],pages:[{results:[],next:cursor},{results:[],next:cursor}]});
   assert.deepEqual([status,data],[502,{code:'transactions'}]);
+});
+
+test('Estabilidade: rejeita versões incompatíveis do mesmo movimento nas duas ordens de paginação', async () => {
+  for (const different of [{amount:0}, {status:'PENDING'}, {date:'2000-01-01'}]) {
+    const other = {...movement,...different};
+    for (const [first,second] of [[movement,other],[other,movement]]) {
+      const pages = [{results:[first],next:cursor},{results:[second],next:null}];
+      const [status,data] = await probe({input:query,rows:[bank],pages});
+      assert.deepEqual([status,data],[502,{code:'transactions'}]);
+    }
+  }
+});
+
+test('Estabilidade: rejeita data inexistente e cursor ambíguo, preserva zeros independentes', async () => {
+  for (const page of [
+    {results:[{...movement,date:'2026-02-30T12:00:00Z'}],next:null},
+    {results:[movement],next:cursor+'&after=b'},
+  ]) {
+    const [status,data] = await probe({input:query,rows:[bank],pages:[page,{results:[],next:null}]});
+    assert.deepEqual([status,data],[502,{code:'transactions'}]);
+  }
+  const pages = [{results:[movement,{...movement,id:'zero',amount:0}],next:null}];
+  const [, {packet}] = await probe({input:query,rows:[bank],pages});
+  assert.deepEqual([packet.zero,packet.rows.length],[1,1]);
 });
 
 test('Pluggy: confirmação exige titular e validação no banco sem nova leitura da API', async () => {
@@ -388,7 +497,8 @@ test('Diagnóstico do proprietário usa destino e evento fixos, sem consultar ba
 
 test('Webhook: exige corpo original assinado, prazo e item correto, sem seguir links', async () => {
   const secret='whsec_'+'1'.repeat(64);
-  const env=key=>key==='PLUGGY_WEBHOOK_SECRET'?secret:vars[key];
+  const extra='00000000-0000-4000-8000-000000000012';
+  const env=key=>key==='PLUGGY_WEBHOOK_SECRET'?secret:key==='PLUGGY_EXTRA_ITEMS'?JSON.stringify({Nubank:extra}):vars[key];
   const body=JSON.stringify({itemId:item,eventId:'event',event:'item/updated',url:'https://other.invalid'});
   const now=Math.floor(Date.now()/1000);
   const calls=[];
@@ -411,6 +521,11 @@ test('Webhook: exige corpo original assinado, prazo e item correto, sem seguir l
   assert.equal(calls[0][1].p_op,'event');
   assert.deepEqual(Object.keys(calls[0][1].p_args),['id']);
   assert.match(calls[0][1].p_args.id,/^[a-f0-9]{64}$/);
+  assert.equal(await deliver(body.replace(item,extra)),202);
+  assert.equal(calls.length,2);
+  assert.notEqual(calls[1][1].p_args.id,calls[0][1].p_args.id);
+  assert.match(calls[1][1].p_args.source,/^[a-f0-9]{64}$/);
+  assert.ok(!JSON.stringify(calls).includes(extra));
 });
 
 test('Cron: recusa ticket inválido e aceita um único ciclo com conta e revisão do banco', async () => {
@@ -439,4 +554,73 @@ test('Cron: recusa ticket inválido e aceita um único ciclo com conta e revisã
   assert.equal(finished.revision,12);
   assert.equal(finished.report.rows[0].suggested,'Alimentação');
   assert.deepEqual(await res.json(),{code:'processed'});
+});
+
+test('Cron: distingue atualização, consentimento, erro parcial e encerramento concorrente', async () => {
+  const hash = Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(bank.id))).toString('hex');
+  for (const [state,outcome,error,status,code] of [
+    ['UPDATING',null,'retry',202,'deferred'],
+    ['LOGIN_ERROR',null,'connection',202,'deferred'],
+    ['UPDATED','partial','failed',202,'deferred'],
+    ['UPDATED','retry',undefined,202,'deferred'],
+    ['UPDATED','denied',undefined,401,'denied'],
+  ]) {
+    const finishes = [];
+    const req = new Request(vars.SUPABASE_URL,{method:'POST',headers:{'x-job-ticket':owner}});
+    const res = await sync(req,key=>vars[key],async(url,opts)=>{
+      if (url.endsWith('/pluggy_auto')) {
+        const args = JSON.parse(opts.body);
+        if (args.p_op==='claim') return Response.json({code:'claimed',account:'local',revision:12});
+        finishes.push(args.p_args);
+        return Response.json({code:args.p_args.error ?? outcome});
+      }
+      if (url.endsWith('/pluggy_statement')) return Response.json({hash});
+      if (url.endsWith('/pluggy_claim') || url.endsWith('/pluggy_verified')) return Response.json(true);
+      if (url.endsWith('/auth')) return Response.json({apiKey:'private'});
+      if (url.endsWith('/items/'+item)) return Response.json({...connected,status:state});
+      if (url.includes('/accounts?')) return Response.json({results:[bank]});
+      if (url.includes('&after=')) return new Response(null,{status:503});
+      if (url.includes('/v2/transactions?')) return Response.json({results:[movement],next:outcome==='partial'?cursor:null});
+      throw Error('unexpected');
+    });
+    assert.deepEqual([res.status,await res.json()],[status,{code}]);
+    assert.equal(finishes.length,1);
+    assert.equal(finishes[0].error,error);
+    assert.equal(!!finishes[0].report,!error);
+  }
+});
+
+test('Cron: item adicional usa somente sua conexão e nunca recorre ao Mercado Pago se faltar configuração',async()=>{
+  const extra='00000000-0000-4000-8000-000000000022';
+  const digest=async id=>Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(id))).toString('hex');
+  const source=await digest(extra), hash=await digest(bank.id);
+  for(const configured of [true,false]){
+    const called=[];
+    let finish;
+    const env=key=>key==='PLUGGY_EXTRA_ITEMS' && configured?JSON.stringify({Nubank:extra}):vars[key];
+    const req=new Request(vars.SUPABASE_URL,{method:'POST',headers:{'x-job-ticket':owner}});
+    const res=await sync(req,env,async(url,opts)=>{
+      called.push(url);
+      if(url.endsWith('/pluggy_auto')){
+        const args=JSON.parse(opts.body);
+        if(args.p_op==='claim') return Response.json({code:'claimed',account:'nu',revision:7});
+        finish=args.p_args;
+        return Response.json({code:'current'});
+      }
+      if(url.endsWith('/pluggy_statement')) return Response.json({source,hash});
+      if(url.endsWith('/pluggy_claim')||url.endsWith('/pluggy_verified')) return Response.json(true);
+      if(url.endsWith('/auth')) return Response.json({apiKey:'private'});
+      if(url.endsWith('/items/'+extra)) return Response.json({...connected,id:extra});
+      if(url.includes('/accounts?itemId='+extra)) return Response.json({results:[{...bank,itemId:extra}]});
+      if(url.includes('/v2/transactions?')) return Response.json({results:[],next:null});
+      throw Error('unexpected');
+    });
+    assert.ok(!called.some(url=>url.includes(item)));
+    assert.equal(res.status,configured?200:202);
+    if(configured) assert.equal(finish.report.hash,hash);
+    else {
+      assert.equal(finish.error,'connection');
+      assert.equal(called.some(url=>url.includes('api.pluggy.ai')),false);
+    }
+  }
 });

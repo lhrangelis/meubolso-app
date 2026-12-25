@@ -55,7 +55,7 @@ Para testar, confira que uma segunda consulta identifica a conta vinculada, não
 ### Ativar e verificar
 
 1. No [MeuBolso local](http://localhost:3000), entre com a conta titular. Mostre os valores, finalize o envio de alterações offline e feche qualquer prévia. Em **Contas**, abra **Sincronização automática** no painel de Open Finance.
-2. Selecione **Ativar para Mercado Pago** e leia o aviso antes de **Confirmar ativação**. O vínculo precisa ter a primeira importação concluída. Esta versão pessoal mantém uma conta por titular. Não use contas arquivadas nem compartilhadas.
+2. Selecione **Ativar para Mercado Pago** e leia o aviso antes de **Confirmar ativação**. O vínculo precisa ter a primeira importação concluída. Desde a fase 5.11, cada conta pode ter sua própria agenda. Não use contas arquivadas nem compartilhadas.
 3. A primeira consulta entra na fila para o próximo ciclo de cinco minutos. Ative somente quando estiver de acordo com gravações automáticas, inclusive com o app fechado. Para interromper, selecione **Pausar sincronização**. A pausa mantém os dados e o consentimento no Passport. Recarregue a prévia caso o botão não apareça.
 4. Após o primeiro ciclo, abra o painel e selecione **Atualizar sincronização**. Confira o horário e o resultado. Sem mudanças, espere “Sem novos movimentos” e o mesmo saldo. Se houver lançamentos novos, confira a origem **Open Finance** no Extrato. Em caso de revisão, use **Revisar 90 dias**. O servidor não atualiza a tela aberta em tempo real.
 
@@ -109,3 +109,52 @@ Aplique `20261225052223_pluggy_regras.sql` e publique a função autenticada `pl
 4. Em **Revisar 90 dias**, ao selecionar manualmente uma categoria elegível, também é possível salvar uma regra. Ela só vale para as próximas consultas após a confirmação da importação. Um conflito de regras cancela toda a gravação. Ajuste a escolha antes de repetir.
 5. Cada regra compara palavras inteiras na descrição ou no estabelecimento, ignorando caixa, acentos e pontuação. Vence o termo mais longo e, em empate, a ordem do termo no banco. A decisão manual precede a regra, que precede palavras-chave antigas, sugestões pelo histórico e classificação bancária. O histórico ainda pode sugerir categorias quando não houver regra. As verificações de saldo e duplicidade continuam ativas.
 6. Arquivar a categoria desativa sua regra. Excluir a categoria ou apagar as importações ao desvincular remove as regras associadas. Manter as importações preserva as regras na conta para uma eventual reconexão.
+
+## Fase 5.10 · Conciliação bancária
+
+Aplique `20261225054345_pluggy_conciliacao.sql` e publique `pluggy-check` com JWT. Não há mudança de credenciais ou do webhook.
+
+1. Entre em **Contas → Open Finance → Conciliação bancária**. A consulta usa a última coleta da Pluggy e compartilha o intervalo mínimo de um minuto com as consultas manuais. O horário exibido é o da comparação.
+2. Confira os saldos e a diferença (Pluggy menos MeuBolso). O saldo considera todo o histórico da conta. A conferência individual compara identidade, data e valor dos movimentos efetivados nos 90 dias de Brasília. Descrições e categorias editáveis não são comparadas. O total conferido pode diminuir à medida que movimentos antigos saem da janela.
+3. Itens ausentes ou com data ou valor alterado ficam para conferência no banco. A central preserva os lançamentos e não oferece importação desse lote. Se a diferença persistir em outra coleta, investigue antes de alterar o saldo inicial. Um possível estorno novo requer revisão separada.
+4. Havendo novos movimentos sem divergências nos anteriores, **Revisar novos movimentos** reaproveita a prévia por dez minutos. A prévia pode adiar o processamento automático por 15 minutos. Verifique **Para conferir** e use **Já registrado** apenas para movimentos já contabilizados. **Cancelar sem importar** preserva o histórico. Sem novos movimentos, a comparação não cria uma prévia.
+5. **Movimentos locais** ajuda a localizar pagamentos e registros manuais, sem classificá-los como erros. **Revisar transferências** mostra somente sugestões da conta e do período. Uma união altera a revisão e exige nova comparação.
+
+## Fase 5.11 · Múltiplas instituições no Passport
+
+Aplique `20261225063430_pluggy_instituicoes.sql` e publique as funções `pluggy-sync` e `pluggy-check` com as configurações de JWT já usadas. A migração preserva os vínculos atuais como Mercado Pago. A mesma aplicação pessoal e o mesmo titular atendem todas as conexões. O nome de cada banco adicional é definido por você. O conector MeuPluggy 200 identifica o Passport e não comprova o nome do banco.
+
+### Adicionar o Nubank
+
+1. No [Meu Pluggy](https://meu.pluggy.ai), adicione o Nubank e autorize o compartilhamento no banco. Aguarde a primeira coleta e confira o saldo.
+2. Em **Acesso à API**, mantenha o Mercado Pago selecionado e inclua o Nubank. Confira se a aplicação pessoal é a mesma. Copie o Item ID da nova conexão. Veja o [guia da Pluggy](https://docs.pluggy.ai/pt/docs/guides/meu-pluggy-personal-use).
+3. No projeto Supabase, abra [Edge Function Secrets](https://supabase.com/dashboard/project/cswejqukjphfgvjvjdjc/functions/secrets). Crie o segredo **PLUGGY_EXTRA_ITEMS** com o JSON abaixo, substituindo apenas o texto de exemplo pelo Item ID do Nubank. Mantenha as aspas e as chaves do JSON. Salve. Preserve PLUGGY_ITEM_ID, as credenciais e o segredo do webhook. Não envie identificadores pelo chat nem os grave no aplicativo.
+
+```json
+{"Nubank":"ITEM_ID_DO_NUBANK"}
+```
+
+4. Em **Contas → Open Finance → Adicionar instituição**, toque em **Atualizar instituições**. Selecione **Nubank** e use **Consultar contas e saldos**. Compare antes de confirmar. A referência curta é interna. Se a conta já existe no MeuBolso, vincule-a em vez de criar outra. O app não ativa a sincronização sozinho.
+5. Use **Revisar 90 dias**, confira duplicidades, o saldo inicial e o projetado. Após confirmar a primeira importação, selecione **Sincronização automática** para a conta escolhida e confirme a ativação. Confira os painéis dos dois bancos. Use **Transferências próprias** quando as duas pontas do Pix estiverem no extrato.
+
+### Operação
+
+- Para outro banco, acrescente uma propriedade ao mesmo JSON sem remover as demais. Não repita o Item ID principal. Um JSON inválido desabilita a leitura das conexões adicionais, preservando o acesso principal. Se um identificador mudar, confira a conexão antes de alterar vínculos. A referência anterior não será redirecionada automaticamente.
+- Os vínculos, saldos, importações, regras, agendas, avisos e históricos ficam separados por conta. O histórico financeiro tem revisão única por titular. Conclua uma prévia de cada vez. A consulta à API mantém o intervalo compartilhado de um minuto.
+- A fila inicia no máximo uma consulta automática por titular a cada ciclo de cinco minutos. Cada conta mantém seu horário e sua pausa. O webhook assinado antecipa as contas ativas apenas da conexão informada. A configuração existente precisa abranger os novos itens da mesma aplicação.
+
+## Fase 5.12 — Avisos do Open Finance
+
+Aplique `20261225102839_pluggy_avisos.sql` após a fase 5.11 e publique `pluggy-check` e `pluggy-sync` com os módulos compartilhados atualizados. A central em Contas guarda os últimos 30 avisos por titular a partir da instalação. O Início mostra os não lidos. Uma importação manual confirmada com lançamentos gera aviso apenas na central. Sincronizações com importações, necessidade de revisão, falha ou problema de conexão também geram avisos. A validade próxima é verificada ao consultar a conexão nos últimos sete dias. Consultas sem novidades e adiamentos ficam silenciosos.
+
+Para validar, abra Contas → Avisos do Open Finance. Após a próxima importação, confira a conta e a quantidade, marque o aviso como lido e volte ao Início. O contador deve diminuir sem mudar o saldo ou o extrato.
+
+O envio remoto é opcional por dispositivo e depende de build com EAS, credenciais FCM/APNs, permissão, token e execução agendada de `supabase/dispatch.mjs` com o segredo do servidor e EXPO_ACCESS_TOKEN (veja evolucao-local.md). O texto remoto é genérico. A central funciona sem esse serviço.
+
+## Fase 5.13 — Estabilidade e validação
+
+Aplique `20261225103307_pluggy_revisao_avisos.sql` e publique as duas funções com o módulo compartilhado. A consulta automática adia a tentativa quando o item está em atualização. Se uma página falhar ou houver versões incompatíveis de um lançamento, o lote inteiro fica fora da importação. O servidor diferencia uma execução adiada de uma finalizada.
+
+A central agrupa resultados consecutivos iguais de revisão, falha ou conexão por até 24 horas desde o aviso. Uma nova revisão pode aparecer antes disso após leitura e novo webhook ou após uma importação manual. A primeira revisão após a instalação gera aviso mesmo se o resultado anterior à instalação já era revisão.
+
+Na próxima movimentação, confira se a Pluggy atualizou o extrato. Verifique o horário do último aviso real e o resultado da sincronização na conta com automação ativa. Confira a importação ou revise a pendência, valide o saldo e consulte novamente para verificar se o lançamento aparece uma única vez. Marque o aviso como lido e confira o contador no Início. Uma atualização manual na Pluggy permite verificar a entrega do evento, mas a atualização periódica da instituição precisa de observação independente.

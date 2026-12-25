@@ -1,4 +1,5 @@
 import { Alerts } from '../alerts';
+import { BankAlerts } from '../pluggy-alerts';
 import { Insights } from '../scenarios';
 import { useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
@@ -55,6 +56,7 @@ export default function Home() {
     set,
     budgets,
     privateMode,
+    owner,
     leave,
     refresh,
     refreshing,
@@ -142,6 +144,7 @@ export default function Home() {
         label="Adicionar lançamento"
         press={() => router.push('/despesa')}
       />
+      {privateMode && !hidden && <BankAlerts key={owner} summary />}
       {!hidden && <Insights />}
       {top && (
         <Pressable

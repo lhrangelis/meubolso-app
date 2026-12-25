@@ -26,6 +26,7 @@ async function transactions(accountId: string, read: (query: string) => Promise<
   const from = brDate(now - 89 * 86400000);
   const to = brDate(now);
   const seen = new Set<string>();
+  const skipped = new Set<string>();
   const records = new Map<string, {key: string; title: string; day: string; cents: number; group: string;
     categoryId: string; operation: string; merchant: string}>();
   let pending = 0, repeated = 0, zero = 0;
@@ -40,13 +41,32 @@ async function transactions(accountId: string, read: (query: string) => Promise<
     if (!Array.isArray(page.results)) throw Error('page');
     for (const tx of page.results) {
       if (tx.accountId !== accountId || typeof tx.id !== 'string' || !tx.id.trim()) throw Error('scope');
-      if (tx.status === 'PENDING') { pending++; continue; }
-      if (tx.status !== 'POSTED' || typeof tx.date !== 'string' || !Number.isFinite(Date.parse(tx.date))) throw Error('date');
-      const day = tx.date.length === 10 ? tx.date : brDate(Date.parse(tx.date));
-      if (day < from || day > to) continue;
+      if (tx.status === 'PENDING') {
+        if (records.has(tx.id)) throw Error('inconsistent');
+        skipped.add(tx.id);
+        pending++;
+        continue;
+      }
+      if (tx.status !== 'POSTED' || typeof tx.date !== 'string' || !/^\d{4}-\d{2}-\d{2}(?:T|$)/.test(tx.date))
+        throw Error('date');
+      const stamp = Date.parse(tx.date);
+      const date = tx.date.slice(0, 10);
+      if (!Number.isFinite(stamp) || new Date(date).toISOString().slice(0, 10) !== date) throw Error('date');
+      const day = tx.date.length === 10 ? date : brDate(stamp);
+      if (day < from || day > to) {
+        if (records.has(tx.id)) throw Error('inconsistent');
+        skipped.add(tx.id);
+        continue;
+      }
       const amount = tx.amountInAccountCurrency ?? (tx.currencyCode === 'BRL' ? tx.amount : null);
       if (!Number.isFinite(amount)) throw Error('currency');
-      if (amount === 0) { zero++; continue; }
+      if (amount === 0) {
+        if (records.has(tx.id)) throw Error('inconsistent');
+        skipped.add(tx.id);
+        zero++;
+        continue;
+      }
+      if (skipped.has(tx.id)) throw Error('inconsistent');
       const cents = Math.round(amount * 100);
       if (!cents || Math.abs(cents) > 9999999999 || Math.abs(amount * 100 - cents) > 0.00001 ||
           tx.type !== (cents > 0 ? 'CREDIT' : 'DEBIT')) throw Error('amount');
@@ -72,13 +92,35 @@ async function transactions(accountId: string, read: (query: string) => Promise<
     if (typeof page.next !== 'string' || !page.next.startsWith('?')) throw Error('cursor');
     const params = new URLSearchParams(page.next);
     if (params.getAll('accountId').length !== 1 || params.get('accountId') !== accountId ||
-        !params.get('after')) throw Error('cursor');
+        params.getAll('after').length !== 1 || !params.get('after')) throw Error('cursor');
     query = page.next;
   }
   return { from, to, pending, repeated, zero, rows: Array.from(records.values()) };
 }
 
 type Preview = { token: string; account: string | null; hash: string };
+
+type Source = { institution: string; item: string; source: string };
+
+async function passportSources(env: Env, item: string, hash: string) {
+  const primary = { institution: 'Mercado Pago', item, source: hash };
+  const sources: Source[] = [primary];
+  try {
+    const extra = JSON.parse(env('PLUGGY_EXTRA_ITEMS')?.trim() || '{}');
+    if (!extra || Array.isArray(extra) || typeof extra !== 'object') throw Error();
+    for (const [institution, value] of Object.entries(extra)) {
+      const id = typeof value === 'string' ? value.trim().toLowerCase() : '';
+      if (!uuid.test(id) || institution.trim() !== institution || uuid.test(institution) ||
+          !/^[\p{L}\d][\p{L}\d .&-]{0,39}$/u.test(institution) ||
+          sources.some(s => s.item === id || s.institution.toLowerCase() === institution.toLowerCase()))
+        throw Error();
+      sources.push({ institution, item: id, source: await fingerprint(id) });
+    }
+    return { sources, invalidExtras: false };
+  } catch {
+    return { sources: [primary], invalidExtras: true };
+  }
+}
 
 async function context(env: Env, send: typeof fetch) {
   const base = env('SUPABASE_URL');
@@ -106,7 +148,7 @@ async function context(env: Env, send: typeof fetch) {
 
   const auto = (op: string, args: Record<string, unknown>) =>
     rpc('pluggy_auto', { p_owner: owner, p_item: hash, p_op: op, p_args: args });
-  return { base, owner, hash, item, get, rpc, auto, env };
+  return { base, owner, hash, item, get, rpc, auto, env, ...await passportSources(env, item, hash) };
 }
 
 type Context = Awaited<ReturnType<typeof context>>;
@@ -131,6 +173,18 @@ export async function check(req: Request, env: Env, send = fetch) {
     const ctx = await context(env, send);
     const { rpc, hash } = ctx;
     const input = req.body ? await req.json() : {};
+    if (input.action === 'institutions') {
+      const links: { account: string; source: string; institution: string }[] =
+        await rpc('pluggy_sources', { p_owner: owner, p_item: hash });
+      return Response.json({
+        code: 'institutions', invalidExtras: ctx.invalidExtras,
+        names: ctx.sources.map(s => s.institution),
+        links: links.map(l => {
+          const known = ctx.sources.find(s => s.source === l.source);
+          return { account: l.account, institution: known?.institution ?? l.institution + ' (indisponível)', available: !!known };
+        }),
+      }, { headers });
+    }
     if (input.action === 'test_webhook') return await testWebhook(ctx);
     if (['rules', 'save_rule', 'delete_rule', 'correct'].includes(input.action)) {
       const { account, kind, term, category, revision, entry, title, labels, replace } = input;
@@ -188,13 +242,15 @@ export async function check(req: Request, env: Env, send = fetch) {
       });
       return reply(result, result === 'linked_ok' ? 200 : 409);
     }
-    const statement = input.action === 'statement';
+    const reconcile = input.action === 'reconcile';
+    const statement = input.action === 'statement' || reconcile;
     const runStatement = (mode: string, packet: unknown = null, choices: unknown = null) =>
       rpc('pluggy_statement', {
         p_owner: owner, p_item: hash, p_account: input.account, p_revision: input.revision,
         p_mode: mode, p_packet: packet, p_choices: choices,
       });
     let external = '';
+    let source = ctx.sources.find(s => s.institution === (input.institution ?? 'Mercado Pago'));
     if (statement || input.action === 'import') {
       if (typeof input.account !== 'string' || !input.account || input.account.length > 64 ||
           !Number.isSafeInteger(input.revision) || input.revision < 0) return reply('invalid', 400);
@@ -205,21 +261,24 @@ export async function check(req: Request, env: Env, send = fetch) {
       const link = await runStatement('lookup');
       if (!link.hash) return reply(link.code || 'binding', 409);
       external = link.hash;
+      source = ctx.sources.find(s => s.source === (link.source ?? hash));
     }
     if (input.action && input.action !== 'accounts' && !statement) return reply('invalid', 400);
+    if (!source) return reply('source_missing', 409);
     if ((await rpc('pluggy_claim', { p_owner: owner })) !== true) return reply('wait', 429);
 
 
-    return await readProvider(ctx, input.action === 'accounts', external,
-      report => runStatement('preview', report));
+    return await readProvider(ctx, source, input.action === 'accounts', external,
+      report => runStatement(reconcile ? 'reconcile' : 'preview', report));
   } catch {
     return reply('unavailable', 503);
   }
 }
 
-async function readProvider(ctx: Context, accountsOnly: boolean, external: string,
+async function readProvider(ctx: Context, source: Source, accountsOnly: boolean, external: string,
   finish: (report: Awaited<ReturnType<typeof transactions>> & {hash: string; balance: number}) => Promise<unknown>) {
-  const { env, owner, item, hash, get, rpc } = ctx;
+  const { env, owner, hash, get, rpc } = ctx;
+  const { item, institution } = source;
   const api = 'https://api.pluggy.ai';
   const clientId = env('PLUGGY_CLIENT_ID')?.trim();
   const clientSecret = env('PLUGGY_CLIENT_SECRET')?.trim();
@@ -246,8 +305,12 @@ async function readProvider(ctx: Context, accountsOnly: boolean, external: strin
   if (data.status === 'LOGIN_ERROR' || data.status === 'WAITING_USER_INPUT')
     return reply('login_required', 409);
   if (data.status === 'OUTDATED') return reply('outdated', 409);
-  if (data.status !== 'UPDATED') return reply('pending', 409);
+  if (data.status === 'UPDATING') return reply('pending', 409);
+  if (data.status !== 'UPDATED') return reply('item', 409);
   if ((await rpc('pluggy_verified', { p_owner: owner, p_hash: hash })) !== true) return reply('binding', 409);
+  if (expires > Date.now() && expires - Date.now() <= 7 * 86400000) {
+    await rpc('pluggy_consent_notice', { p_owner: owner, p_source: source.source }).catch(() => undefined);
+  }
   if (!accountsOnly && !external) return Response.json({
     code: 'verified', consentExpiresAt: Number.isFinite(expires) ? new Date(expires).toISOString() : undefined,
   }, { headers });
@@ -299,14 +362,14 @@ async function readProvider(ctx: Context, accountsOnly: boolean, external: strin
     return Response.json(result, { headers });
   }
   const previews: Preview[] = await rpc('pluggy_preview', {
-    p_owner: owner, p_rows: rows.map(({ hash, cents }) => ({ hash, cents })),
+    p_owner: owner, p_rows: rows.map(({ hash, cents }) => ({ hash, cents, source: source.source, institution })),
   });
   const balances = rows.map(({ hash, cents }) => {
     const match = previews.find(p => p.hash === hash);
     if (!match) throw new Error('missing');
     return { token: match.token, account: match.account, cents, suffix: hash.slice(-4) };
   });
-  return Response.json({ code: 'preview', balances, checked: new Date().toISOString() }, { headers });
+  return Response.json({ code: 'preview', institution, balances, checked: new Date().toISOString() }, { headers });
 }
 
 function validSecret(secret?: string): secret is string {
@@ -357,10 +420,15 @@ async function webhook(req: Request, env: Env, send: typeof fetch) {
   const event = JSON.parse(new TextDecoder().decode(raw));
   if (event.event === 'meubolso/test') return reply('test_verified', 202);
   const ctx = await context(env, send);
-  if (event.itemId === ctx.item && typeof event.eventId === 'string' && event.eventId &&
+  const source = ctx.sources.find(s => s.item === event.itemId);
+  if (source && typeof event.eventId === 'string' && event.eventId &&
       ['item/updated', 'item/error', 'item/deleted', 'transactions/created',
        'transactions/updated', 'transactions/deleted'].includes(event.event)) {
-    await ctx.auto('event', { id: await fingerprint(event.eventId) });
+    const primary = source.item === ctx.item;
+    await ctx.auto('event', {
+      id: await fingerprint(primary ? event.eventId : source.source + ':' + event.eventId),
+      ...(primary ? {} : { source: source.source }),
+    });
   }
   return reply('accepted', 202);
 }
@@ -378,8 +446,10 @@ async function runJob(ctx: Context, ticket: string) {
       p_owner: owner, p_item: hash, p_account: claim.account, p_revision: claim.revision,
       p_mode: 'lookup', p_packet: null, p_choices: null,
     });
+    const source = ctx.sources.find(s => s.source === (link.source ?? hash));
+    if (!source) return await fail('connection');
     if (!link.hash || await rpc('pluggy_claim', { p_owner: owner }) !== true) return await fail('retry');
-    const result = await readProvider(ctx, false, link.hash, report => {
+    const result = await readProvider(ctx, source, false, link.hash, report => {
       const rows = report.rows.map(row => {
         const { suggestions, own, generic } = bankSignals(row);
         return { ...row, own, generic, suggested: suggestions.find(([name]) => name)?.[0] || 'Outros' };
@@ -388,9 +458,12 @@ async function runJob(ctx: Context, ticket: string) {
     });
     if (!result.ok) {
       const { code } = await result.json();
-      return await fail(['pending', 'item', 'provider_auth', 'binding', 'consent_expired', 'login_required', 'outdated'].includes(code) ? 'connection' : 'failed');
+      if (code === 'pending') return await fail('retry');
+      return await fail(['item', 'provider_auth', 'binding', 'consent_expired', 'login_required', 'outdated'].includes(code) ? 'connection' : 'failed');
     }
-    return reply('processed');
+    const { code } = await result.json();
+    if (code === 'denied') return reply('denied', 401);
+    return code === 'retry' ? reply('deferred', 202) : reply('processed');
   } catch {
     return fail('failed');
   }

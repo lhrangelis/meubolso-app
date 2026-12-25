@@ -1,5 +1,6 @@
 import { Spaces } from '../spaces';
 import { PluggyCheck } from '../pluggy-check';
+import { BankAlerts } from '../pluggy-alerts';
 import { CreditPanel } from '../credit';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
@@ -30,7 +31,7 @@ import { useLedger } from '../state/ledger';
 export default function Accounts() {
   const { s, color, accent } = useTheme();
 
-  const { goals, cards, entries, accounts, amount, total, hidden, set, privateMode } =
+  const { goals, cards, entries, accounts, amount, total, hidden, set, privateMode, owner } =
     useLedger();
   const [id, edit] = useState<string | null>(null);
   const [date, day] = useState(''),
@@ -204,6 +205,7 @@ export default function Accounts() {
             </Text>
           )}
           <Action plus label="Nova conta" press={() => start()} />
+          {privateMode && !hidden && <BankAlerts key={owner} />}
           {!hidden && <CreditPanel />}
           {!hidden && <Spaces />}
           {__DEV__ && privateMode && !hidden && <PluggyCheck />}

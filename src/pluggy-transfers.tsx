@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { client } from './backend/client';
 import { dateText, type Entry } from './domain/ledger';
-import { transferGroups } from './domain/bank-transfers';
+import { scopedTransfers, type TransferScope } from './domain/reconciliation';
 import { Card, Choices, LinkText } from './shared';
 import { useLedger } from './state/ledger';
 import { useTheme } from './theme';
@@ -10,7 +10,7 @@ import { Action } from './ui';
 
 type Selection = { outgoing: string; incoming: string; revision: number };
 
-export function PluggyTransfers({ close }: { close: () => void }) {
+export function PluggyTransfers({ close, scope }: { close: () => void; scope?: TransferScope }) {
   const { s, color } = useTheme();
   const { accounts, entries, revision, amount, refresh, refreshing, refreshFailed, queued, status } = useLedger();
   const [tab, select] = useState('Sugestões');
@@ -19,8 +19,7 @@ export function PluggyTransfers({ close }: { close: () => void }) {
   const [busy, wait] = useState(false);
   const [message, notify] = useState('');
   const undo = tab === 'Unidas';
-  const groups = useMemo(() => transferGroups(entries,
-    new Set(accounts.filter(a => !a.archived).map(a => a.id))), [entries, accounts]);
+  const groups = useMemo(() => scopedTransfers(entries, accounts, scope), [entries, accounts, scope]);
   const joined = useMemo(() => entries.filter(e => e.pair), [entries]);
   const total = undo ? joined.length : groups.length;
   const index = Math.max(0, Math.min(page, total - 1));
@@ -75,7 +74,7 @@ export function PluggyTransfers({ close }: { close: () => void }) {
   return (
     <Card>
       <Text style={s.title}>Transferências próprias</Text>
-      {!busy && <Choices items={['Sugestões', 'Unidas']} value={tab}
+      {!busy && !scope && <Choices items={['Sugestões', 'Unidas']} value={tab}
         change={value => { select(value); reset(0); }} />}
       {!undo && <Text style={s.muted}>
         Confira se a saída e a entrada são da mesma transferência. Valor e data iguais também podem ser coincidência.
@@ -123,7 +122,7 @@ export function PluggyTransfers({ close }: { close: () => void }) {
           )}
         </>
       )}
-      <LinkText label="Voltar ao Open Finance" disabled={busy} press={close} />
+      <LinkText label={scope ? 'Voltar à conciliação' : 'Voltar ao Open Finance'} disabled={busy} press={close} />
     </Card>
   );
 }

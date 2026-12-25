@@ -35,7 +35,7 @@ export function belongsToOtherAccount(
   return (
     typeof data?.owner === 'string' &&
     data.owner !== owner &&
-    ['bill', 'due', 'close', 'week'].includes(String(data.kind))
+    ['bill', 'due', 'close', 'week', 'bank'].includes(String(data.kind))
   );
 }
 

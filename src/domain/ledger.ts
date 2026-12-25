@@ -833,7 +833,7 @@ export function bankOptions(tags: Tag[], kind: 'Receita' | 'Despesa') {
 }
 
 export function reviewBankRows(rows: BankRow[], account: string, entries: Entry[], tags: Tag[]) {
-  const similar = new Map<string, string>();
+  const similar = new Map<string, string[]>();
   const learned = new Map<string, string>();
   for (const e of cashEntries(entries)) {
     if (e.account !== account && e.to !== account) continue;
@@ -842,7 +842,12 @@ export function reviewBankRows(rows: BankRow[], account: string, entries: Entry[
       const key = e.kind + normalize(e.title);
       if (!learned.has(key)) learned.set(key, e.category);
     }
-    if (!e.pending) similar.set(calendarDay(e.at) + ':' + cents, e.title);
+    if (!e.pending) {
+      const key = calendarDay(e.at) + ':' + cents;
+      const titles = similar.get(key) ?? [];
+      titles.push(e.pair && e.to === account ? e.pair.receivedTitle : e.title);
+      similar.set(key, titles);
+    }
   }
   const options = {
     Receita: bankOptions(tags, 'Receita'),
@@ -868,8 +873,8 @@ export function reviewBankRows(rows: BankRow[], account: string, entries: Entry[
         break;
       }
     }
-    const match = similar.get(row.day + ':' + row.cents);
-    return { ...row, kind, category, source, match, own, generic };
+    const matches = similar.get(row.day + ':' + row.cents) ?? [];
+    return { ...row, kind, category, source, match: matches[0], matches, own, generic };
   });
 }
 

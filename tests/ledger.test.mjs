@@ -773,7 +773,7 @@ test('QA03-BG · apenas a saída automática preserva avisos locais', () => {
 });
 
 test('QA03-BG · troca de titular remove só os avisos financeiros alheios', () => {
-  for (const kind of ['bill', 'close', 'due', 'week']) {
+  for (const kind of ['bill', 'close', 'due', 'week', 'bank']) {
     assert.equal(belongsToOtherAccount({ owner: 'C', kind }, 'B'), true);
     assert.equal(belongsToOtherAccount({ owner: 'C', kind }, 'C'), false);
   }
