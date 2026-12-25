@@ -394,6 +394,272 @@ test('PostgreSQL: isolamento por titular, referências, atomicidade e conflitos'
         'utf8',
       ),
     );
+    await db.exec(await readFile('supabase/migrations/20261224220931_pluggy_infra.sql', 'utf8'));
+    const claim = () => db.query('select public.pluggy_claim($1) as ok', [a]);
+    const verify = (owner, hash) =>
+      db.query('select public.pluggy_verified($1,$2) as ok', [owner, hash]);
+    for (const role of ['anon', 'authenticated']) {
+      await db.exec('set role ' + role);
+      await assert.rejects(claim(), { code: '42501' });
+      await assert.rejects(verify(a, 'a'.repeat(64)), { code: '42501' });
+      await assert.rejects(db.query('select * from pluggy.connections'), { code: '42501' });
+    }
+    await db.exec('set role service_role');
+    assert.equal((await claim()).rows[0].ok, true);
+    assert.equal((await claim()).rows[0].ok, false);
+    assert.equal((await verify(a, 'a'.repeat(64))).rows[0].ok, true);
+    assert.equal((await verify(a, 'b'.repeat(64))).rows[0].ok, false);
+    await assert.rejects(verify(b, 'a'.repeat(64)), { code: '23505' });
+    await db.exec('reset role');
+    await db.exec(await readFile('supabase/migrations/20261224222404_pluggy_contas.sql', 'utf8'));
+    await db.exec(await readFile('supabase/migrations/20261224224516_pluggy_extrato.sql', 'utf8'));
+    await db.exec(await readFile('supabase/migrations/20261224230851_pluggy_categorias.sql', 'utf8'));
+    await db.exec(await readFile('supabase/migrations/20261224235201_pluggy_automatico.sql', 'utf8'));
+    await db.exec(await readFile('supabase/migrations/20261225050147_pluggy_gestao.sql', 'utf8'));
+    await db.exec(await readFile('supabase/migrations/20261225051414_pluggy_transferencias.sql', 'utf8'));
+    await db.exec(await readFile('supabase/migrations/20261225052223_pluggy_regras.sql', 'utf8'));
+    const preview = async (owner, hash) => (await db.query(
+      'select public.pluggy_preview($1,$2) as rows',
+      [owner, JSON.stringify([{ hash: hash.repeat(64), cents: -255 }])],
+    )).rows[0].rows[0];
+    const link = async (token, account, revision, cents = -255) => (await db.query(
+      'select public.pluggy_link($1,$2,$3,$4,$5,$6,$7) as result',
+      [a, 'a'.repeat(64), token, cents, revision, account, 'Mercado Pago'],
+    )).rows[0].result;
+    for (const role of ['anon', 'authenticated']) {
+      await db.exec('set role ' + role);
+      await assert.rejects(preview(a, 'c'), { code: '42501' });
+      await assert.rejects(link(b, '1', 0), { code: '42501' });
+    }
+    await db.exec('reset role; begin');
+    const before = (await db.query('select revision,opening from financas.profiles join financas.accounts using(owner) where owner=$1 and id=$2',[a,'2'])).rows[0];
+    await db.exec('set role service_role');
+    const first = await preview(a, 'c');
+    assert.equal(await link(first.token, '2', before.revision, 100), 'expired');
+    assert.equal(await link(first.token, '2', -1), 'conflict');
+    assert.equal(await link(first.token, '2', before.revision), 'linked_ok');
+    assert.equal(await link(first.token, '2', before.revision), 'expired');
+    assert.equal((await preview(a, 'c')).account, '2');
+    const second = await preview(a, 'd');
+    assert.equal(await link(second.token, '2', Number(before.revision)+1), 'linked');
+    assert.equal(await link(second.token, null, Number(before.revision)+1), 'linked_ok');
+    await db.exec('reset role');
+    const linked = (await db.query('select id,opening from financas.accounts where owner=$1 and synced',[a])).rows;
+    assert.equal(linked.find(r => r.id === '2').opening, before.opening);
+    assert.equal(Number(linked.find(r => r.id !== '2').opening), -255);
+    const fresh = linked.find(r => r.id !== '2').id;
+    const rev = Number(before.revision) + 2;
+    const run = async (mode, packet, choices = {}, v = rev, user = a) =>
+      (await db.query('select public.pluggy_statement($1,$2,$3,$4,$5,$6,$7) as result',
+        [user, 'a'.repeat(64), fresh, v, mode, packet, choices])).rows[0].result;
+    const key = '3'.repeat(64);
+    const input = {hash:'d'.repeat(64),from:'2026-09-26',to:'2026-12-24',balance:-255,rows:[
+      {key,day:'2026-12-01',title:'Café',cents:-1000},
+      {key:'4'.repeat(64),day:'2026-12-02',title:'Pix',cents:1500},
+    ]};
+    const choices = {opening:-755,[key]:{category:'Saúde'},['4'.repeat(64)]:{category:'Pix recebidos'}};
+    const rules = async (op='rules',args={},user=a) => (await db.query(
+      'select public.pluggy_rules($1,$2,$3,$4) as data',[user,'a'.repeat(64),op,args])).rows[0].data;
+    await db.exec('set role authenticated');
+    await db.exec('savepoint denied');
+    await assert.rejects(rules(), {code:'42501'});
+    await db.exec('rollback to denied');
+    await assert.rejects(run('preview',input), {code:'42501'});
+    await db.exec('rollback to denied');
+    await db.exec('set role service_role');
+    assert.equal((await run('lookup',{}, {},rev,b)).code,'binding');
+    assert.equal((await run('lookup',{})).hash,input.hash);
+    const {packet} = await run('preview',input);
+    assert.equal(packet.rows.length,2);
+    const newCategories = async () => (await db.query(
+      "select name,kind from financas.categories where owner=$1 and name in ('Saúde','Pix recebidos','Assinaturas') order by name",[a],
+    )).rows;
+    await db.exec('reset role');
+    assert.deepEqual(await newCategories(),[]);
+    await db.exec('set role service_role; savepoint kinds');
+    await assert.rejects(run('commit',packet,{...choices,[key]:{category:'Salário'}}),/category/);
+    await db.exec('rollback to kinds');
+    assert.equal((await run('commit',{...packet,balance:10},choices)).code,'expired');
+    assert.equal((await run('commit',packet,{...choices,opening:20})).code,'conflict');
+    assert.equal((await rules('rules',{},b)).code,'binding');
+    assert.equal((await run('commit',packet,{...choices,[key]:{category:'Saúde',remember:'Pix'}})).code,'invalid_rule');
+    assert.deepEqual((await rules()).rules,[]);
+    await db.exec('savepoint remember');
+    assert.equal((await run('commit',packet,{...choices,[key]:{category:'Saúde',remember:'Café'}})).count,2);
+    assert.equal((await rules()).rules[0].term,'cafe');
+    await db.exec('rollback to remember');
+    assert.equal((await run('commit',packet,choices)).count,2);
+    assert.equal((await run('commit',packet,choices)).code,'conflict');
+    const next = (await run('preview',input,{},rev+1)).packet;
+    assert.equal(next.known,2);
+    assert.equal(next.rows.length,0);
+    const changed = {...input,rows:[{...input.rows[0],cents:-999}]};
+    assert.equal((await run('preview',changed,{},rev+1)).code,'changed');
+    const more = Array.from({length:196},(_,i)=>({
+      key:(i+100).toString(16).padStart(64,'0'), day:'2026-12-03',
+      title:'Compra de teste', cents:i%2 ? 120 : -120,
+    }));
+    const batch = (await run('preview',{...input,rows:more},{},rev+1)).packet;
+    assert.equal(batch.first,false);
+    const decisions=Object.fromEntries(more.map((t,i)=>[t.key,i<2 ? {skip:true} : {category:'Outros'}]));
+    decisions.opening=-755;
+    const broken={...decisions,[more[2].key]:{category:'Assinaturas'},[more[4].key]:{category:'inexistente'}};
+    await db.exec('savepoint batch');
+    await assert.rejects(run('commit',batch,broken,rev+1),/category/);
+    await db.exec('rollback to batch');
+    assert.equal((await run('commit',batch,decisions,rev+1)).count,194);
+    const again=(await run('preview',{...input,rows:more},{},rev+2)).packet;
+    assert.equal(again.known,196);
+    assert.equal(again.rows.length,0);
+    await db.exec('reset role');
+    assert.deepEqual(await newCategories(), [
+      {name:'Pix recebidos',kind:'Receita'}, {name:'Saúde',kind:'Despesa'},
+    ]);
+    const totals = (await db.query(`select opening, opened::text,
+      opening+sum(case when kind='Receita' then cents else -cents end) as total
+      from financas.accounts a join financas.entries e on a.owner=e.owner and a.id=e.account
+      where a.owner=$1 and a.id=$2 group by opening,opened`, [a,fresh])).rows[0];
+    assert.equal(Number(totals.total),-255);
+    assert.equal(totals.opened,'2026-09-26');
+    await db.query("update financas.entries set category='Outros' where owner=$1 and account=$2",[a,fresh]);
+    await db.exec('savepoint protected');
+    await assert.rejects(db.query('update financas.entries set cents=99 where owner=$1 and account=$2',[a,fresh]),/bank_entry/);
+    await db.exec('rollback to protected');
+    const auto = async (op,args={}) => (await db.query(
+      'select public.pluggy_auto($1,$2,$3,$4) as result',
+      [a,'a'.repeat(64),op,args])).rows[0].result;
+    await db.exec('savepoint automation; set role authenticated');
+    await assert.rejects(auto('enable'),{code:'42501'});
+    await db.exec('rollback to automation; set role service_role');
+    const config = {account:fresh,url:'https://example.supabase.co'};
+    assert.equal((await auto('status')).enabled,false);
+    assert.equal((await auto('enable',config)).enabled,true);
+    await auto('event',{id:'a'.repeat(64)});
+    await auto('event',{id:'a'.repeat(64)});
+    await db.exec('reset role');
+    assert.equal((await db.query('select count(*)::int n from pluggy.events')).rows[0].n,1);
+    const startJob = async () => {
+      await db.exec('reset role');
+      const {ticket}=(await db.query('update pluggy.automation set ticket=gen_random_uuid(),dispatched=now(),claimed=false returning ticket')).rows[0];
+      await db.exec('set role service_role');
+      const {revision,code}=await auto('claim',{ticket});
+      assert.equal(code,'claimed');
+      assert.equal((await auto('claim',{ticket})).code,'denied');
+      return {ticket,revision};
+    };
+    const all={...input,rows:[...input.rows,...more]};
+    const checkJob=async report=>auto('finish',{...await startJob(),report});
+    assert.equal((await checkJob(all)).code,'retry');
+    await db.exec('reset role; delete from pluggy.statement_checks');
+    assert.equal((await checkJob(all)).code,'current');
+    assert.equal((await checkJob({...all,balance:0})).code,'review');
+    assert.equal((await checkJob(input)).code,'review');
+    const extra={key:'f'.repeat(64),title:'Café novo',day:'2026-12-04',cents:-1000,suggested:'Alimentação'};
+    const freshBatch={...input,balance:-1255,rows:[...all.rows,extra]};
+    await db.exec('savepoint personalize');
+    const rule={account:fresh,kind:'Despesa',term:'Uber',category:'Alimentação',revision:rev+2};
+    assert.equal((await rules('save_rule',{...rule,revision:rev})).code,'conflict');
+    assert.equal((await rules('save_rule',{...rule,kind:'Receita'})).code,'invalid_rule');
+    assert.equal((await rules('save_rule',rule)).code,'saved');
+    const specific={...rule,term:'Úber Eats',category:'Saúde',revision:rev+3};
+    assert.equal((await rules('save_rule',specific)).code,'saved');
+    const testPreview=async change=>(await run('preview',{...input,rows:[{...extra,...change}]},{},rev+4)).packet;
+    assert.equal((await testPreview({title:'Uberlândia'})).rows[0].rule,undefined);
+    assert.equal((await testPreview({title:'Uber Eats',cents:1000})).rows[0].rule,undefined);
+    assert.equal((await testPreview({title:'Uber * viagens'})).rows[0].rule.category,'Alimentação');
+    const merchant={merchant:'UBER*EATS Brasil'};
+    const check=await testPreview(merchant);
+    assert.deepEqual(check.rows[0].rule,{category:'Saúde',term:'uber eats'});
+    assert.equal((await run('commit',check,{opening:-755,[extra.key]:{category:'Alimentação',remember:'Uber Eats'}},rev+4)).code,'rule_exists');
+    await db.exec('reset role; delete from pluggy.statement_checks');
+    assert.equal((await checkJob({...freshBatch,rows:[...all.rows,{...extra,...merchant}]})).count,1);
+    await db.exec('reset role');
+    const ruleEntry=async()=> (await db.query("select id,title,category from financas.entries where owner=$1 and account=$2 and booked='2026-12-04'",[a,fresh])).rows[0];
+    const saved=await ruleEntry();
+    assert.equal(saved.category,'Saúde');
+    await db.exec('set role service_role');
+    assert.equal((await rules('correct',{...rule,entry:saved.id,term:'Café novo',title:'Café editado',labels:[],revision:rev+5})).code,'saved');
+    assert.equal((await rules('delete_rule',{...rule,revision:rev+6})).code,'saved');
+    assert.equal((await rules()).rules.length,2);
+    await db.exec('reset role');
+    assert.equal((await ruleEntry()).title,'Café editado');
+    assert.equal((await ruleEntry()).category,'Alimentação');
+    await db.exec('rollback to personalize');
+    assert.equal((await checkJob({...freshBatch,rows:[...all.rows,{...extra,day:'2026-12-01'}]})).code,'review');
+    const interrupted=await startJob();
+    assert.equal((await auto('pause')).enabled,false);
+    assert.equal((await auto('finish',{...interrupted,report:freshBatch})).code,'denied');
+    await auto('enable',config);
+    assert.equal((await checkJob(freshBatch)).count,1);
+    assert.equal((await auto('status')).result,'imported');
+    assert.equal((await checkJob(freshBatch)).code,'current');
+    const runs=(await auto('status')).runs;
+    assert.deepEqual(runs.slice(0,2).map(r=>[r.result,r.count]),[['current',0],['imported',1]]);
+    for(let i=0;i<5;i++) await auto('finish',{...await startJob(),error:'failed'});
+    assert.equal((await auto('status')).runs.length,10);
+    const job=await startJob();
+    await db.exec('reset role; savepoint pairs');
+    const debit=(await db.query("select id from financas.entries where owner=$1 and account=$2 and booked='2026-12-04'",[a,fresh])).rows[0].id;
+    await db.query(`insert into financas.entries(owner,id,title,cents,kind,category,account,booked)
+      values($1,'deposit','Pix',1000,'Receita','Outros','2','2026-12-04'),
+            ($1,'wrong-day','Pix',1000,'Receita','Outros','2','2026-12-05'),
+            ($1,'same','Pix',1000,'Receita','Outros',$2,'2026-12-04'),
+            ($1,'wrong-amount','Pix',999,'Receita','Outros','2','2026-12-04')`,[a,fresh]);
+    const pair=async (op='pair',dst='deposit',v=rev+3)=> (await db.query(
+      'select public.pluggy_transfer($1,$2,$3,$4,$5,$6) as code',[a,'a'.repeat(64),op,v,debit,dst])).rows[0].code;
+    await db.exec('set role authenticated; savepoint private_pairs');
+    await assert.rejects(pair(),{code:'42501'});
+    await db.exec('rollback to private_pairs; set role service_role');
+    for(const id of ['wrong-day','wrong-amount','same']) assert.equal(await pair('pair',id),'invalid');
+    assert.equal(await pair('pair','deposit',rev),'conflict');
+    assert.equal(await pair(),'ok');
+    assert.equal(await pair('pair','deposit',rev+4),'conflict');
+    await db.exec(`set role authenticated; set request.jwt.claim.sub='${a}'`);
+    const pairMap=async()=> (await db.query("select public.financas_snapshot()->'pairs' as pairs")).rows[0].pairs;
+    assert.deepEqual(await pairMap(),{[debit]:'deposit'});
+    const months=async()=> (await db.query("select public.financas_months('2026-12-04','2026-12-04',$1)->'months' as months",[fresh])).rows[0].months;
+    assert.deepEqual(await months(),[{month:24323,income:1000,spent:0}]);
+    await db.exec(`set request.jwt.claim.sub='${b}'`);
+    assert.deepEqual(await pairMap(),{});
+    await db.exec('reset role; savepoint immutable_pair');
+    await assert.rejects(db.query("update financas.entries set cents=1 where id='deposit'"),/paired_transfer/);
+    await db.exec('rollback to immutable_pair; set role service_role');
+    assert.equal(await pair('unpair','deposit',rev+4),'ok');
+    await db.exec(`set role authenticated; set request.jwt.claim.sub='${a}'`);
+    assert.deepEqual(await pairMap(),{});
+    assert.equal((await months())[0].spent,1000);
+    await db.exec('set role service_role');
+    assert.equal(await pair('pair','deposit',rev+5),'ok');
+    assert.equal((await auto('disconnect',{account:fresh,revision:rev+6,mode:'erase',count:197,opening:-1255})).code,'disconnected');
+    await db.exec('reset role; set constraints all immediate');
+    assert.equal((await db.query('select count(*)::int as n from financas.transfer_pairs')).rows[0].n,0);
+    assert.equal((await db.query("select count(*)::int as n from financas.entries where id='deposit'")).rows[0].n,1);
+    await db.exec('rollback to pairs; set role service_role');
+    const keep={account:fresh,revision:rev+3,mode:'keep',count:197};
+    assert.equal((await auto('disconnect',{...keep,revision:rev})).code,'conflict');
+    assert.equal((await auto('disconnect',{...keep,count:196})).code,'conflict');
+    assert.equal((await auto('disconnect',keep)).code,'disconnected');
+    assert.equal((await auto('finish',{...job,report:freshBatch})).code,'denied');
+    assert.equal((await auto('enable',config)).code,'ineligible');
+    assert.equal((await run('lookup',{}, {},rev+4)).code,'binding');
+    const restore={account:fresh,revision:rev+4,cents:-255};
+    assert.equal((await auto('reconnect',{...restore,token:(await preview(a,'c')).token})).code,'expired');
+    assert.equal((await auto('reconnect',{...restore,token:(await preview(a,'d')).token})).code,'linked_ok');
+    assert.equal((await auto('status')).enabled,false);
+    assert.equal((await run('preview',freshBatch,{},rev+5)).packet.rows.length,0);
+    const erase={...keep,mode:'erase',revision:rev+5};
+    assert.equal((await auto('disconnect',{...erase,opening:0})).code,'conflict');
+    await db.exec('reset role');
+    await db.query("insert into financas.entries(owner,id,title,cents,kind,category,account,booked) values($1,'manual-test','Manual',100,'Despesa','Outros',$2,current_date)",[a,fresh]);
+    await db.exec('set role service_role');
+    assert.equal((await auto('disconnect',{...erase,opening:-1255})).code,'disconnected');
+    await db.exec('reset role; set constraints all immediate');
+    assert.deepEqual((await db.query('select id from financas.entries where owner=$1 and account=$2',[a,fresh])).rows,[{id:'manual-test'}]);
+    const detached=(await db.query('select synced,opening from financas.accounts where owner=$1 and id=$2',[a,fresh])).rows[0];
+    assert.equal(detached.synced,false);
+    assert.equal(Number(detached.opening),-1255);
+    await db.exec('rollback to automation');
+    await db.exec('rollback');
     await db.exec('set role authenticated');
     await assert.rejects(db.query('select * from financas.invites'), {
       code: '42501',

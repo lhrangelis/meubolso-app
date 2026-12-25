@@ -1,5 +1,7 @@
 import { Simulation } from '../scenarios';
 import { Labels } from '../labels';
+import { RememberRule, changeRule } from '../pluggy-rules';
+import { validRule } from '../domain/bank-rules';
 import { CategoryEditor } from '../category-editor';
 import { useRef, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -41,6 +43,7 @@ export default function Transaction() {
   const {
       cards = [],
       accounts: allAccounts,
+      queued, revision, refresh, refreshing, refreshFailed, status, privateMode,
       hidden,
       set,
       entries,
@@ -51,6 +54,10 @@ export default function Transaction() {
     (a) => !a.archived || old?.account === a.id || old?.to === a.id,
   );
   const [labels, setLabels] = useState<string[]>(old?.labels ?? []);
+  const [term, remember] = useState<string>();
+  const [ruleError, notifyRule] = useState('');
+  const [correcting, wait] = useState(false);
+  const [originalRevision] = useState(revision);
   const [draftId] = useState(() => String(Date.now()));
   const [kind, type] = useState<Kind>(old?.kind ?? 'Despesa');
   const [category, choose] = useState<Category>(old?.category ?? 'Outros');
@@ -153,6 +160,58 @@ export default function Transaction() {
         <Text style={s.muted}>
           Mostre os valores no Início para editar este lançamento.
         </Text>
+      </Page>
+    );
+  if (old?.pair)
+    return (
+      <Page title="Transferência própria" back>
+        <Text style={s.title}>R$ {decimal(old.cents)} · {dateText(old.at)}</Text>
+        <Text style={s.body}>{accounts.find(a => a.id === old.account)?.name} → {accounts.find(a => a.id === old.to)?.name}</Text>
+        <Text style={s.muted}>Saída · {old.title}</Text>
+        <Text style={s.muted}>Entrada · {old.pair.receivedTitle}</Text>
+        <Text style={s.muted}>Para editar os lançamentos originais, desfaça a união em Contas → Open Finance → Transferências próprias.</Text>
+      </Page>
+    );
+  if (old?.id.startsWith('of:'))
+    return (
+      <Page title="Open Finance" back>
+        <Text style={s.body}>{old.kind} · {dateText(old.at)} · R$ {decimal(old.cents)}</Text>
+        <Text style={s.muted}>Valor, data e conta são protegidos para preservar a conciliação.</Text>
+        <Input label="Descrição" value={title} change={name} />
+        <Text style={s.label}>Categoria</Text>
+        <Choices items={['Outros', ...tags.filter(t => t.kind === old.kind && t.name !== 'Outros' && !t.archived).map(t => t.name)]}
+          value={category} change={value => { choose(value); remember(undefined); notifyRule(''); }} />
+        {__DEV__ && privateMode && category !== 'Outros' && accounts.some(a => a.id === old.account && a.synced && !a.archived) && (
+          <RememberRule suggest={old.title} value={term} change={value => { remember(value); notifyRule(''); }} />
+        )}
+        <Labels value={labels} change={setLabels} />
+        {!!ruleError && <Text style={s.muted}>{ruleError}</Text>}
+        {term !== undefined && category !== 'Outros' && (queued || refreshFailed || revision !== originalRevision) ? (
+          <Text style={s.muted}>Sincronize e reabra o lançamento para salvar a regra.</Text>
+        ) : null}
+        <Action label={correcting ? 'Salvando…' : term !== undefined && category !== 'Outros' ? 'Salvar e criar regra' : 'Salvar alterações'}
+          disabled={!title.trim() || correcting || (term !== undefined && category !== 'Outros' &&
+            (!validRule(term) || !!queued || refreshFailed || refreshing || status !== 'ready' || revision !== originalRevision))} press={async () => {
+          if (saving.current) return;
+          saving.current = true;
+          if (term !== undefined && category !== 'Outros') {
+            wait(true);
+            const error = await changeRule({ action: 'correct', account: old.account, kind: old.kind,
+              entry: old.id, title: title.trim(), labels, category, term, revision });
+            if (!error) {
+              await refresh();
+              closePage();
+              return;
+            }
+            notifyRule(error);
+            wait(false);
+            saving.current = false;
+            return;
+          }
+          if (await set(d => ({ ...d, entries: d.entries.map(e =>
+            e.id === old.id ? { ...e, title: title.trim(), category, labels } : e) }))) closePage();
+          else saving.current = false;
+        }} />
       </Page>
     );
   if (old?.closed || old?.payments?.length)

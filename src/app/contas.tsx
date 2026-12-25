@@ -1,4 +1,5 @@
 import { Spaces } from '../spaces';
+import { PluggyCheck } from '../pluggy-check';
 import { CreditPanel } from '../credit';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
@@ -29,7 +30,7 @@ import { useLedger } from '../state/ledger';
 export default function Accounts() {
   const { s, color, accent } = useTheme();
 
-  const { goals, cards, entries, accounts, amount, total, hidden, set } =
+  const { goals, cards, entries, accounts, amount, total, hidden, set, privateMode } =
     useLedger();
   const [id, edit] = useState<string | null>(null);
   const [date, day] = useState(''),
@@ -205,6 +206,7 @@ export default function Accounts() {
           <Action plus label="Nova conta" press={() => start()} />
           {!hidden && <CreditPanel />}
           {!hidden && <Spaces />}
+          {__DEV__ && privateMode && !hidden && <PluggyCheck />}
           {accounts.map((a) => (
             <Card key={a.id}>
               <View style={s.spread}>
@@ -226,7 +228,7 @@ export default function Accounts() {
               <Text style={s.muted}>
                 {a.archived ? 'Arquivada · ' : ''}
                 {a.institution || 'Outra'} · {a.modality || 'Corrente'} ·{' '}
-                {a.synced ? 'Sincronizada' : 'Manual'}
+                {a.synced ? (privateMode ? 'Vinculada' : 'Sincronizada') : 'Manual'}
               </Text>
               {(a.synced || !!a.history?.length) && (
                 <Text style={s.muted}>

@@ -1,8 +1,10 @@
 import { client } from './client';
 import { calendarDay } from '../domain/ledger';
+import { combineTransfers } from '../domain/bank-transfers';
 import type { Account, Budget, Data, Entry, Goal } from '../domain/ledger';
 
 type Remote = {
+  pairs?: Record<string, string>;
   labels: Data['labels'];
   links?: Record<string, string[]>;
   cards: Data['cards'];
@@ -31,7 +33,7 @@ export async function loadData(): Promise<Snapshot> {
   const { data, error } = await database().rpc('financas_snapshot');
   if (error || !data) throw Error('read');
   const legacy = !Array.isArray(data.tags) || !Array.isArray(data.cards);
-  const { revision, accounts, goals, entries, budgets, custom } =
+  const { revision, accounts, goals, entries, budgets, custom, pairs } =
     data as Remote;
   if (!accounts.length) {
     if (revision !== 0) throw Error('inconsistent');
@@ -62,12 +64,12 @@ export async function loadData(): Promise<Snapshot> {
       custom,
       accounts,
       goals,
-      entries: entries.map(({ booked, destination, ...e }) => ({
+      entries: combineTransfers(entries.map(({ booked, destination, ...e }) => ({
         ...e,
         labels: data.links?.[e.id] ?? [],
         to: destination ?? undefined,
         at: new Date(booked + 'T00:00:00').getTime(),
-      })),
+      })), pairs),
       budgets: budgets.map(({ ceiling, ...b }) => ({ ...b, limit: ceiling })),
     },
   };

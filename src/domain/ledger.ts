@@ -1,3 +1,5 @@
+import { bankSignals } from '../../supabase/functions/_shared/rules.ts';
+
 export const categoryNames = [
   'Alimentação',
   'Transporte',
@@ -49,6 +51,7 @@ export type Credit = {
 export type Payment = { day: string; cash: number; credit: number };
 export type Label = { id: string; name: string };
 export type Entry = {
+  pair?: { incoming: string; receivedTitle: string };
   labels?: string[];
   payments?: Payment[];
   applied?: number;
@@ -803,6 +806,97 @@ export function cashEntries(entries: Entry[]): Entry[] {
       : [e],
   );
 }
+export type BankRow = {
+  rule?: { term: string; category: string };
+  key: string;
+  title: string;
+  group: string;
+  categoryId?: string;
+  operation?: string;
+  merchant?: string;
+  day: string;
+  cents: number;
+};
+
+export const bankCategories = {
+  Receita: ['Salário', 'Rendimentos', 'Cashback', 'Estornos', 'Vendas', 'Benefícios', 'Resgates', 'Pix recebidos', 'Transferências recebidas', 'Depósitos'],
+  Despesa: ['Saúde', 'Educação', 'Assinaturas', 'Telefonia e internet', 'Tarifas e juros', 'Impostos', 'Investimentos', 'Fatura de cartão', 'Viagens', 'Pets', 'Serviços', 'Doações', 'Pix enviados', 'Transferências enviadas', 'Saques', 'Seguros'],
+};
+
+export function bankOptions(tags: Tag[], kind: 'Receita' | 'Despesa') {
+  const existing = new Set(tags.map(t => normalize(t.name)));
+  return [
+    'Outros',
+    ...tags.filter(t => t.kind === kind && !t.archived && t.name !== 'Outros').map(t => t.name),
+    ...bankCategories[kind].filter(name => !existing.has(normalize(name))),
+  ];
+}
+
+export function reviewBankRows(rows: BankRow[], account: string, entries: Entry[], tags: Tag[]) {
+  const similar = new Map<string, string>();
+  const learned = new Map<string, string>();
+  for (const e of cashEntries(entries)) {
+    if (e.account !== account && e.to !== account) continue;
+    const cents = e.to === account || e.kind === 'Receita' ? e.cents : -e.cents;
+    if (e.id.startsWith('of:')) {
+      const key = e.kind + normalize(e.title);
+      if (!learned.has(key)) learned.set(key, e.category);
+    }
+    if (!e.pending) similar.set(calendarDay(e.at) + ':' + cents, e.title);
+  }
+  const options = {
+    Receita: bankOptions(tags, 'Receita'),
+    Despesa: bankOptions(tags, 'Despesa'),
+  };
+  return rows.map(row => {
+    const kind: 'Receita' | 'Despesa' = row.cents > 0 ? 'Receita' : 'Despesa';
+    const { suggestions, merchant, own, generic } = bankSignals(row);
+    const candidates = [
+      [row.rule?.category, 'Regra pessoal · ' + row.rule?.term],
+      [automatic(tags, kind, row.title + ' ' + merchant), 'Regra pessoal'],
+      [generic ? undefined : learned.get(kind + normalize(row.title)), 'Histórico'],
+      [row.group, 'Pluggy'],
+      ...suggestions,
+    ];
+    let category = 'Outros', source = 'Sem correspondência';
+    for (const [candidate, reason] of candidates) {
+      if (!candidate || candidate === 'Outros') continue;
+      const found = options[kind].find(name => normalize(name) === normalize(candidate));
+      if (found) {
+        category = found;
+        source = reason!;
+        break;
+      }
+    }
+    const match = similar.get(row.day + ':' + row.cents);
+    return { ...row, kind, category, source, match, own, generic };
+  });
+}
+
+export function bankSummary(rows: ReturnType<typeof reviewBankRows>, decisions: Record<string, string>) {
+  const groups = new Map<string, { count: number; others: number }>();
+  const created = new Set<string>();
+  let count = 0, others = 0, neutral = 0;
+  for (const row of rows) {
+    const category = decisions[row.key] ?? row.category;
+    if (!category) continue;
+    count++;
+    if (category === 'Outros') others++;
+    if (/^(Pix |Transferências )/.test(category)) neutral++;
+    const label = row.group || (row.categoryId ? 'ID ' + row.categoryId : 'Sem categoria na Pluggy');
+    const item = groups.get(label) ?? { count: 0, others: 0 };
+    item.count++;
+    if (category === 'Outros') item.others++;
+    groups.set(label, item);
+    created.add(category);
+  }
+  return {
+    count, others, neutral, categories: [...created],
+    percent: count ? (100 * others / count).toFixed(1).replace('.', ',') : '0,0',
+    groups: [...groups].sort((a,b) => b[1].others - a[1].others || b[1].count - a[1].count),
+  };
+}
+
 export function advancePreview(total: number, discount: string) {
   const credit = parseCents(discount || '0', true);
   const cash =

@@ -1,0 +1,12 @@
+# Fase 5.2 · Leitura do Mercado Pago no Windows
+
+1. No [Passport](https://passport.pluggy.ai/), confira se o Mercado Pago está disponível em **Acesso via API → Conexões na API**. Use o Item ID dessa conexão. Feche compartilhamentos de tela e evite a área de transferência com histórico ou sincronização.
+2. Abra [Pluggy-MercadoPago.cmd](../scripts/Pluggy-MercadoPago.cmd) no Explorador de Arquivos. O teste roda em um processo separado do PowerShell. Ele não precisa de Expo, alterações no Supabase ou arquivos de configuração.
+3. Em cada janela, preencha o campo oculto com Ctrl+V ou o botão **Colar**. Clique em **Continuar** após o Client ID e o Client Secret. Após o Item ID, clique em **Consultar**. Não informe senha, CPF ou códigos do banco. Para interromper, use **Cancelar**.
+4. Para o [conector pessoal 200, MeuPluggy](https://docs.pluggy.ai/en/reference/items/items-retrieve), o nome do conector não comprova qual é o banco. Compare o Item ID usado com o do Mercado Pago no Passport. A janela mostra os seis caracteres finais para conferência. Escolha **Sim** apenas se tiver certeza. **Não** encerra o teste antes da consulta de contas.
+5. Em ambiente privado, digite **s** para comparar o saldo retornado com o disponível no Mercado Pago. Enter mantém o valor oculto. O saldo é o da última coleta e pode estar desatualizado. Confira o período e a quantidade de movimentos. Se houver mais de uma conta, compare cada uma separadamente.
+6. Feche a janela. Informe apenas se o saldo confere, se houve movimentos e se foram encontrados IDs repetidos. Em caso de falha, informe a etapa e o código HTTP, sem capturas de tela. Para 401 ou 403, confira as credenciais e o vínculo no Passport. Para 429, aguarde antes de tentar novamente.
+
+O teste usa [autenticação](https://docs.pluggy.ai/en/reference/authentication), verifica o item e lê [contas bancárias](https://docs.pluggy.ai/en/reference/account/accounts-list) em reais e [transações paginadas](https://docs.pluggy.ai/en/reference/transaction/transactions-list-by-cursor) de hoje e dos 89 dias anteriores, pelo calendário de Brasília. Não força atualização da conexão. A contagem de IDs repetidos cobre apenas a mesma consulta por conta. A presença de transações não comprova que o banco entregou o histórico completo.
+
+As credenciais são usadas em memória e enviadas somente à API da Pluggy. O script não grava respostas nem importa lançamentos. Não salve credenciais no projeto ou no chat.

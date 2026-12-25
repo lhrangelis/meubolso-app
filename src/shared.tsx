@@ -475,7 +475,7 @@ export function List({
                 </Text>
               )}
               <Text style={[s.muted, { fontSize: 12, lineHeight: 17 }]}>
-                {dateText(e.at).slice(0, 5)} ·{' '}
+                {e.pair || e.id.startsWith('of:') ? 'Open Finance · ' : ''}{dateText(e.at).slice(0, 5)} ·{' '}
                 {transfer
                   ? name(e.account) + ' → ' + name(e.to)
                   : (expense || e.category !== 'Outros' ? e.category : e.kind) +
