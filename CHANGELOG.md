@@ -2,7 +2,7 @@
 
 [Voltar ao README](README.md)
 
-[Fase 5.1](#fase-51) · [Evolução das telas](#evolução-das-telas) · [Linha do tempo](#linha-do-tempo) · [Próximos marcos](#próximos-marcos-planejados)
+[Open Finance e notificações](#open-finance-e-notificações) · [Fase 5.1](#fase-51) · [Evolução das telas](#evolução-das-telas) · [Linha do tempo](#linha-do-tempo) · [Próximos marcos](#próximos-marcos-planejados)
 
 ## Evolução das telas
 
@@ -88,6 +88,8 @@ O número de versão em `app.json` e `package.json` permaneceu em `1.0.0` durant
 | Organização do QA | Roteiros, evidências locais e relatórios passaram a ter pastas próprias. | [`78c0161`](https://github.com/lhrangelis/meubolso-app/commit/78c0161761a17ce2a7a293512cb640b24574c39b) |
 | [Fase 5.1](https://github.com/lhrangelis/meubolso-app/tree/0e7267859ea5dfa27d138e541327b1f6a9eb7733) | Simulação, tags, lançamentos offline e espaços compartilhados, seguidos da correção do bloqueio por inatividade. | [`4cb2c5e`](https://github.com/lhrangelis/meubolso-app/commit/4cb2c5e0a69fb975ab66047d59e8e46feaffcb3d) · [`0e72678`](https://github.com/lhrangelis/meubolso-app/commit/0e7267859ea5dfa27d138e541327b1f6a9eb7733) |
 | Aceite no Android | Registro do reteste da Fase 5.1 com o APK de QA. | [`df0852b`](https://github.com/lhrangelis/meubolso-app/commit/df0852b10dd8253f9e56c365413ce94525d45c2e) |
+| Open Finance | Conexão pessoal, múltiplas instituições, regras bancárias, transferências e conciliação. | [`bbf5a18`](https://github.com/lhrangelis/meubolso-app/commit/bbf5a18) · [`1f8939b`](https://github.com/lhrangelis/meubolso-app/commit/1f8939b) |
+| Android 1.0.0 (4) em validação | Google, importação automática no vínculo, central e push. | [`41d1529`](https://github.com/lhrangelis/meubolso-app/commit/41d15298cb41b11a01764096a8bd833f0d0ab319) |
 
 ### Comparar etapas
 
@@ -98,6 +100,17 @@ O número de versão em `app.json` e `package.json` permaneceu em `1.0.0` durant
 - [Da Fase 5 à Fase 5.1](https://github.com/lhrangelis/meubolso-app/compare/20202d70e642fd088b7c09d5ef0379d8493d828f...0e7267859ea5dfa27d138e541327b1f6a9eb7733) - simulação, fila de sincronização, relatórios e revisão de sessão.
 
 As notas abaixo detalham as fases da mais recente para a mais antiga.
+
+## Open Finance e notificações
+
+27 de dezembro de 2026 · Android 1.0.0 (4) · [Mudanças desde a Fase 5.1](https://github.com/lhrangelis/meubolso-app/compare/0e7267859ea5dfa27d138e541327b1f6a9eb7733...41d15298cb41b11a01764096a8bd833f0d0ab319)
+
+- Entrada com Google, seleção de conta e tela de carregamento durante o acesso e a verificação de sessão.
+- Seletor com 15 logos bancários e opção de outra instituição. Imagens do Open Finance Brasil distribuídas por `logos-bancos-br` 0.8.7.
+- Conexão pelo Passport no painel de desenvolvimento. A primeira carga de até 90 dias e a agenda começam ao confirmar o vínculo. A reconexão com histórico preserva as referências bancárias.
+- Central no sino do Início com contador, filtro de Open Finance e preferências individuais. Avisos de Pix, despesas, orçamento, saldo baixo, metas, resumo mensal e alta de cobranças recorrentes.
+- Envio remoto opcional para calendário e avisos bancários no Android. O servidor consulta recibos do Expo. O bloqueio automático preserva os agendamentos e a saída explícita solicita cancelamento.
+- [Validação pendente](docs/qa/TESTES_PENDENTES.md) da entrega física, do primeiro vínculo com dados novos e dos fluxos em múltiplos aparelhos.
 
 ## 24 de dezembro de 2026 · Fase 5.1
 
@@ -161,5 +174,5 @@ O responsável pelo projeto aprovou o reteste geral no Moto G6 Plus com Android 
 ## Próximos marcos planejados
 
 1. Validar o aplicativo no iPhone e ampliar os testes de concorrência entre aparelhos.
-2. Testar a leitura de contas, saldos e até 90 dias de transações pela API pessoal da Pluggy em ambiente isolado.
-3. Implementar conciliação e atualização bancária com credenciais mantidas exclusivamente no servidor.
+2. Validar a entrega de push no Android com o aplicativo fechado e o encaminhamento após autenticação.
+3. Acompanhar o primeiro vínculo de uma conta nova e uma coleta espontânea até a importação e o aviso.

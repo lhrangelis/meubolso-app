@@ -14,8 +14,8 @@ Use Node.js 24 com npm e execute `npm.cmd ci` na raiz do repositório. O arquivo
 
 ## Habilitar o modo pessoal em uma nova instalação
 
-1. Crie um projeto Supabase de desenvolvimento. O projeto original já recebeu as sete migrações. Não reaplique os scripts.
-2. Em um banco vazio, aplique as sete [migrações](../supabase/migrations) na ordem dos nomes pelo fluxo de migrações do Supabase. Os scripts dependem de Supabase Auth. Mantenha o esquema `financas` fora dos esquemas expostos pela Data API.
+1. Crie um projeto Supabase isolado. Antes de aplicar as [migrações](../supabase/migrations), confira Auth, Vault, Cron e pg_net. Revise `20261224235312_pluggy_net_privado.sql` se o banco já tiver outros agendamentos. Em um ambiente existente, compare o histórico e aplique somente as versões pendentes.
+2. **Antes de executar**, substitua o destino de `meubolso-push` nas migrações `20261228001255_push_android.sql` e `20261228002532_push_recibos.sql` pela URL da função no seu projeto. Os scripts incluem o endereço do ambiente original. Aplique em ordem crescente e mantenha `financas` e `pluggy` fora dos esquemas expostos pela Data API.
 3. Habilite e-mail e senha, com confirmação de e-mail. Configure a Site URL de desenvolvimento como `http://localhost:3000`.
 4. Copie o exemplo e preencha os dois valores no arquivo local com a URL HTTPS e a chave publicável do seu projeto.
 
@@ -71,7 +71,13 @@ Se o QR Code não funcionar, verifique se os dois dispositivos podem se comunica
 | Dados divergentes entre aparelhos | Use **Atualizar dados** no fim do Início. Se houver conflito, recarregue e confira o extrato antes de repetir a alteração. |
 | Erro ao carregar dados | Verifique conexão e migração. Evite desabilitar as políticas de segurança para corrigir um erro de acesso. |
 
-## Atualização da branch features
+## Integrações opcionais
+
+- [Google](LOGIN_GOOGLE.md) usa o navegador para autenticar o usuário e retornar ao app. Preserve os endereços de recuperação de senha.
+- [Pluggy Passport](pluggy-supabase.md) exige as funções `pluggy-check` e `pluggy-sync` e a configuração do titular no servidor. O painel de gestão está disponível em desenvolvimento.
+- [Push no Android](build-qa-android.md) exige o cadastro do app no Firebase, o arquivo local `google-services.json`, FCM V1 no EAS e a função `meubolso-push`. O arquivo de configuração não acompanha o clone. A demonstração web não precisa dele.
+
+## Atualizar uma instalação existente
 
 O ambiente de desenvolvimento já está preparado para [QA com usuários fictícios](supabase-qa.md). Em outros ambientes, confira backup e histórico antes de atualizar. Aplique apenas as versões pendentes em ordem e atualize os clientes antes de gravar. Se os scripts de cartões, fluxo local ou espaços foram aplicados com nomes antigos, compare o conteúdo e reconcilie o histórico antes de qualquer aplicação.
 

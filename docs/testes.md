@@ -1,6 +1,12 @@
-# Testes e aceite das fases 2 a 4.1
+# Testes e registros de aceite
 
 [Voltar ao README](../README.md) · [Preparar ambiente](configuracao.md)
+
+## Versão em validação · Android 1.0.0 (4)
+
+No commit [41d1529](https://github.com/lhrangelis/meubolso-app/commit/41d15298cb41b11a01764096a8bd833f0d0ab319), passaram os 96 testes, a verificação de tipos, o lint e a exportação dos pacotes Android, iOS e web. A entrega física de push, a integração com uma conexão bancária inédita e os demais testes de aparelho estão no [checklist consolidado](qa/TESTES_PENDENTES.md).
+
+## Histórico das fases anteriores
 
 Registro de 21 de dezembro de 2026. As capturas do README foram feitas na web. O empacotamento das plataformas móveis e a execução em hardware são etapas diferentes.
 

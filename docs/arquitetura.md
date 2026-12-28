@@ -17,6 +17,13 @@ flowchart TD
   F -->|Somente no modo pessoal| I[Adaptador de persistência]
   I --> J[Funções SQL]
   J --> K[PostgreSQL com RLS]
+  L[Pluggy Passport] --> M[Funções de sincronização]
+  N[Supabase Cron] --> M
+  M --> J
+  K --> O[Fila de avisos]
+  N --> P[meubolso-push]
+  O --> P
+  P --> Q[Expo Push e FCM]
 ```
 
 O componente de acesso seleciona o modo antes de montar a navegação. A troca de usuário recria o estado financeiro. O saldo, os totais e os gráficos são derivados dos lançamentos carregados.
@@ -28,6 +35,10 @@ O componente de acesso seleciona o modo antes de montar a navegação. A troca d
 | [domain/ledger.ts](../src/domain/ledger.ts) | Dinheiro, datas, saldos, agregações e amostra de seis meses. |
 | [state/ledger.tsx](../src/state/ledger.tsx) | Estado compartilhado, carregamento, gravação e tratamento de conflitos. |
 | [backend/access.tsx](../src/backend/access.tsx) e [client.ts](../src/backend/client.ts) | Cadastro, login, recuperação, bloqueio local e sessão. |
+| [backend/google.ts](../src/backend/google.ts) | Acesso com Google e retorno da autorização ao aplicativo. |
+| [notification-center.tsx](../src/notification-center.tsx) e [notifications.ts](../src/domain/notifications.ts) | Eventos calculados no dispositivo, contador, filtros e preferências individuais. |
+| [pluggy-alerts.tsx](../src/pluggy-alerts.tsx) e [alerts.native.tsx](../src/alerts.native.tsx) | Leitura dos avisos bancários, agenda local, cadastro remoto e abertura após autenticação. |
+| [Funções do servidor](../supabase/functions) | Validação do vínculo, consulta à Pluggy, processamento da agenda e envio pelo Expo. |
 | [backend/storage.ts](../src/backend/storage.ts) | Conversão entre tipos do aplicativo e do banco e envio das alterações. |
 
 ## Modelo relacional

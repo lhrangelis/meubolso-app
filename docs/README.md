@@ -7,10 +7,17 @@
 | Para | Consulte |
 | --- | --- |
 | Executar o app e configurar o Supabase | [Configuração e acesso](configuracao.md) |
+| Configurar a entrada com Google | [OAuth e retornos para web e celular](LOGIN_GOOGLE.md) |
+| Conectar um banco e entender a automação | [Pluggy Passport, conciliação e avisos](pluggy-supabase.md) |
+| Validar notificações com o app fechado | [APK e Firebase](build-qa-android.md) · [Teste de entrega](qa/TESTES_PENDENTES.md) |
 | Entender os cálculos e o modelo de dados | [Arquitetura e regras financeiras](arquitetura.md) |
 | Consultar as etapas das fases 5 e 5.1 | [Primeira etapa](execucao/EXECUTION_LOG.md) · [Segunda etapa](execucao/EXECUTION_LOG2.md) · [Recursos e limitações](evolucao-local.md) |
 
 ## Testes e validação
+
+**[Checklist atual · Android 1.0.0 (4), web, iPhone e Open Finance](qa/TESTES_PENDENTES.md)** · 38 cenários agrupados por dependência. Comece por P01 a P04 para testar o push.
+
+[Registro histórico da fase 5.13](qa/TESTES_PENDENTES_5_13.md) · As instruções e o estado das conexões daquele levantamento pertencem à versão anterior.
 
 Execute `npm.cmd test` na raiz para rodar a [suíte automatizada](../tests). O [registro de testes](testes.md) reúne os resultados das fases anteriores e os cenários de validação manual.
 
@@ -25,4 +32,4 @@ Para testar no Android, consulte os [perfis de build e APKs](build-qa-android.md
 
 O relatório da rodada 04 registra o problema de inatividade anterior à correção. O [aceite da Fase 5.1](../CHANGELOG.md#fase-51) foi registrado após o reteste do APK de QA do commit `0e72678`. A validação no iPhone continua pendente.
 
-Guarde os roteiros, relatórios e registros de correções em `docs/qa/`. Os ZIPs com capturas e arquivos de teste ficam em `docs/qa/evidencias/`, fora do Git. As capturas atuais ficam em `docs/telas/fase-5.1/`. O histórico reutiliza essas imagens e guarda as anteriores em `docs/historico/`.
+Guarde os roteiros, relatórios e registros de correções em `docs/qa/`. Os ZIPs com capturas e arquivos de teste ficam em `docs/qa/evidencias/`, fora do Git. As capturas da Fase 5.1 ficam em `docs/telas/fase-5.1/`. O histórico reutiliza essas imagens e guarda as anteriores em `docs/historico/`.

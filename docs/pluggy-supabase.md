@@ -1,4 +1,10 @@
-# Fase 5.3 · Verificação pessoal no Supabase
+# Open Finance no MeuBolso
+
+[Configuração](configuracao.md) · [Adicionar um banco](#adicionar-um-banco-pelo-meubolso) · [Checklist atual](qa/TESTES_PENDENTES.md)
+
+O painel de gestão aparece em **Contas** no modo de desenvolvimento. Para um vínculo novo, use **Vincular e sincronizar**. Para uma conta desvinculada com histórico, use **Reconectar e sincronizar**. Os passos abaixo registram a evolução da integração. As etapas manuais de revisão e ativação servem para tratar exceções ou retomar agendas pausadas.
+
+## Fase 5.3 · Verificação pessoal no Supabase
 
 O projeto de desenvolvimento `financas` contém contas de QA. Só use sua própria identidade. Os segredos são do projeto e ficam disponíveis para suas Edge Functions. Restrinja acesso administrativo e de implantação antes de armazená-los. A prova local e esta verificação são independentes.
 
@@ -52,17 +58,17 @@ Para testar, confira que uma segunda consulta identifica a conta vinculada, não
 
 ## Fase 5.6 · Sincronização automática
 
-### Ativar e verificar
+### Retomar uma agenda pausada e verificar
 
 1. No [MeuBolso local](http://localhost:3000), entre com a conta titular. Mostre os valores, finalize o envio de alterações offline e feche qualquer prévia. Em **Contas**, abra **Sincronização automática** no painel de Open Finance.
 2. Selecione **Ativar para Mercado Pago** e leia o aviso antes de **Confirmar ativação**. O vínculo precisa ter a primeira importação concluída. Desde a fase 5.11, cada conta pode ter sua própria agenda. Não use contas arquivadas nem compartilhadas.
-3. A primeira consulta entra na fila para o próximo ciclo de cinco minutos. Ative somente quando estiver de acordo com gravações automáticas, inclusive com o app fechado. Para interromper, selecione **Pausar sincronização**. A pausa mantém os dados e o consentimento no Passport. Recarregue a prévia caso o botão não apareça.
-4. Após o primeiro ciclo, abra o painel e selecione **Atualizar sincronização**. Confira o horário e o resultado. Sem mudanças, espere “Sem novos movimentos” e o mesmo saldo. Se houver lançamentos novos, confira a origem **Open Finance** no Extrato. Em caso de revisão, use **Revisar 90 dias**. O servidor não atualiza a tela aberta em tempo real.
+3. A primeira consulta entra na fila para o próximo ciclo de um minuto. Ative somente quando estiver de acordo com gravações automáticas, inclusive com o app fechado. Para interromper, selecione **Pausar sincronização**. A pausa mantém os dados e o consentimento no Passport. Recarregue a prévia caso o botão não apareça.
+4. Após o primeiro ciclo, abra o painel e selecione **Atualizar sincronização**. Confira o horário e o resultado. Sem mudanças, espere “Sem novos movimentos” e o mesmo saldo. Se houver lançamentos novos, confira a origem **Open Finance** no Extrato. Em caso de revisão, use **Revisar 90 dias**. Início e Contas consultam avisos a cada minuto com os valores visíveis e recarregam os dados após uma importação automática, quando não há alterações locais pendentes.
 
 ### Funcionamento
 
-- O Supabase Cron procura tarefas vencidas a cada cinco minutos. Uma consulta normal agenda a próxima para seis horas depois. A API reflete a última coleta da Pluggy. A rotina não força atualização bancária nem movimenta dinheiro.
-- O processamento confere os últimos 90 dias de movimentos efetivados, considera apenas IDs novos e não recalcula a abertura. Divergência de saldo, movimento alterado ou ausente, possível lançamento repetido, transferência própria ou fatura identificada deixam o lote inteiro para revisão. O servidor não exclui lançamentos por conta própria. Uma prévia recente, inclusive cancelada no aparelho, pode adiar a rotina por 15 minutos. Falhas de consulta têm nova tentativa em uma hora. Confira a conexão no Passport se o aviso for de consentimento.
+- Com a migração 20261227191232_pluggy_importacao_automatica.sql, o Supabase Cron verifica a fila a cada minuto e respeita o intervalo mínimo entre consultas do titular. Uma consulta normal agenda a próxima para seis horas depois. A API reflete a última coleta da Pluggy. A rotina não força atualização bancária nem movimenta dinheiro.
+- O processamento confere os últimos 90 dias de movimentos efetivados, considera apenas IDs novos e não recalcula a abertura. Divergência de saldo, movimento alterado ou ausente, possível duplicata manual ou fatura identificada deixam o lote inteiro para revisão. Movimentos de mesmo valor com IDs bancários distintos podem entrar juntos quando o saldo confere. Para transferências próprias, só a ponta efetivada é registrada. Use **Transferências próprias** para vincular as duas pontas quando ambas estiverem disponíveis. O servidor não exclui lançamentos por conta própria. Uma prévia recente, inclusive cancelada no aparelho, pode adiar a rotina por 15 minutos. Falhas de consulta têm nova tentativa em uma hora. Confira a conexão no Passport se o aviso for de consentimento.
 - Os comandos do usuário usam a função autenticada `pluggy-check`. A função `pluggy-sync` precisa de `verify_jwt=false` no deploy e valida internamente uma assinatura de webhook ou uma autorização de uso único emitida pelo banco, válida por três minutos. O agendador não envia chaves administrativas para a fila HTTP.
 - Mantenha os esquemas `net`, `pluggy` e `financas` fora da Data API. O administrador da plataforma mantém permissões públicas internas de SQL no esquema `net` mesmo após a remoção das permissões diretas. Não conceda acesso SQL a usuários do app nem passe segredos de longa duração na fila. Consulte o [guia de agendamento do Supabase](https://supabase.com/docs/guides/functions/schedule-functions).
 
@@ -86,7 +92,7 @@ Aplique a migração `20261225050147_pluggy_gestao.sql` antes de publicar as dua
 - Em **Sincronização automática → Histórico de sincronizações**, confira as últimas dez tentativas automáticas concluídas. A migração recupera apenas a última tentativa disponível. Atualizar o painel, consultar saldos e testar a assinatura não criam tentativas.
 - Em **Gerenciar conexão → Verificar autorização**, confira a validade informada pelo Meu Pluggy. A verificação avisa quando restam até sete dias. A ausência de data não confirma a vigência do consentimento do banco. Consulte o [Passport](https://meu.pluggy.ai) e o [guia de renovação](https://docs.pluggy.ai/pt/docs/guides/meu-pluggy-personal-use). Se o identificador mudar, não substitua o segredo sem reconciliar a conexão anterior.
 - **Desvincular** interrompe a rotina, invalida tarefas em andamento e remove o histórico de tentativas da conta. Não revoga o consentimento externo e não remove as credenciais do servidor. Para testar sem alterações, abra as opções e use **Cancelar**.
-- **Manter** conserva as importações protegidas e as referências de deduplicação. Use **Consultar contas e saldos → Reconectar** com a mesma conta, revise o extrato e reative a sincronização separadamente.
+- **Manter** conserva as importações protegidas e as referências de deduplicação. Use **Consultar contas e saldos → Reconectar e sincronizar** com a mesma conta para retomar a agenda e consultar os últimos 90 dias.
 - **Apagar** exige digitar APAGAR e confirmar. Remove os lançamentos importados, suas edições, associações com tags e referências de deduplicação. O saldo inicial absorve o valor líquido removido. Relatórios anteriores mudam. Permanecem a conta, lançamentos manuais, categorias, tags e saldo atual. Uma nova importação poderá trazer os movimentos novamente. Teste a exclusão apenas em dados descartáveis.
 
 ## Fase 5.8 · Transferências próprias
@@ -124,7 +130,15 @@ Aplique `20261225054345_pluggy_conciliacao.sql` e publique `pluggy-check` com JW
 
 Aplique `20261225063430_pluggy_instituicoes.sql` e publique as funções `pluggy-sync` e `pluggy-check` com as configurações de JWT já usadas. A migração preserva os vínculos atuais como Mercado Pago. A mesma aplicação pessoal e o mesmo titular atendem todas as conexões. O nome de cada banco adicional é definido por você. O conector MeuPluggy 200 identifica o Passport e não comprova o nome do banco.
 
-### Adicionar o Nubank
+### Adicionar um banco pelo MeuBolso
+
+Com a migração `20261227202814_pluggy_passport.sql` e as funções `pluggy-check` e `pluggy-sync` atualizadas, abra **Contas → Open Finance → Adicionar instituição** na prévia de desenvolvimento. O QR Code contém apenas o endereço público do [Passport](https://passport.pluggy.ai/).
+
+1. Autorize o banco na Carteira do Passport e inclua a conexão em **Acesso via API → Conexões na API**. Preserve as seleções anteriores.
+2. Cole o Item ID no campo protegido do MeuBolso e toque em **Conferir conta**. Confirme o nome e o saldo. O conector 200 identifica o Passport, e o nome do banco vem do campo preenchido.
+3. Escolha uma conta existente ou crie uma nova. **Vincular e sincronizar** inicia a primeira importação automática. O Item ID só é salvo no Vault na confirmação do vínculo. Se uma desvinculação preservar o mapeamento para evitar duplicação, o ID permanece disponível para reconexão. Ele é removido com o último mapeamento da conexão.
+
+### Configuração alternativa por segredo do servidor
 
 1. No [Meu Pluggy](https://meu.pluggy.ai), adicione o Nubank e autorize o compartilhamento no banco. Aguarde a primeira coleta e confira o saldo.
 2. Em **Acesso à API**, mantenha o Mercado Pago selecionado e inclua o Nubank. Confira se a aplicação pessoal é a mesma. Copie o Item ID da nova conexão. Veja o [guia da Pluggy](https://docs.pluggy.ai/pt/docs/guides/meu-pluggy-personal-use).
@@ -134,22 +148,27 @@ Aplique `20261225063430_pluggy_instituicoes.sql` e publique as funções `pluggy
 {"Nubank":"ITEM_ID_DO_NUBANK"}
 ```
 
-4. Em **Contas → Open Finance → Adicionar instituição**, toque em **Atualizar instituições**. Selecione **Nubank** e use **Consultar contas e saldos**. Compare antes de confirmar. A referência curta é interna. Se a conta já existe no MeuBolso, vincule-a em vez de criar outra. O app não ativa a sincronização sozinho.
-5. Use **Revisar 90 dias**, confira duplicidades, o saldo inicial e o projetado. Após confirmar a primeira importação, selecione **Sincronização automática** para a conta escolhida e confirme a ativação. Confira os painéis dos dois bancos. Use **Transferências próprias** quando as duas pontas do Pix estiverem no extrato.
+4. Em **Contas → Open Finance → Adicionar instituição**, toque em **Atualizar instituições**. Selecione **Nubank** e use **Consultar contas e saldos**. Compare antes de confirmar. A referência curta é interna. Se a conta já existe no MeuBolso, vincule-a em vez de criar outra.
+5. Com a migração `20261227224026_pluggy_conectar_importar.sql` e a função `pluggy-check` atualizada, **Vincular e sincronizar** ativa a agenda e inicia a importação dos últimos 90 dias na própria confirmação. A prévia validada permite uma única execução imediata. Se ela for interrompida, a fila recupera a tarefa após a expiração da reserva de três minutos. Só uma conta criada nesse vínculo, sem lançamentos e com saldo inicial intacto, permite recalcular a abertura na primeira carga automática. Um extrato vazio com saldo conferido mantém a sincronização ativa.
+6. A revisão manual fica em **Gerenciar conexão** e aparece diretamente em caso de divergência. Reconexões preservam o histórico e retomam a sincronização automática. Use **Transferências próprias** quando as duas pontas do Pix estiverem no extrato.
 
 ### Operação
 
 - Para outro banco, acrescente uma propriedade ao mesmo JSON sem remover as demais. Não repita o Item ID principal. Um JSON inválido desabilita a leitura das conexões adicionais, preservando o acesso principal. Se um identificador mudar, confira a conexão antes de alterar vínculos. A referência anterior não será redirecionada automaticamente.
 - Os vínculos, saldos, importações, regras, agendas, avisos e históricos ficam separados por conta. O histórico financeiro tem revisão única por titular. Conclua uma prévia de cada vez. A consulta à API mantém o intervalo compartilhado de um minuto.
-- A fila inicia no máximo uma consulta automática por titular a cada ciclo de cinco minutos. Cada conta mantém seu horário e sua pausa. O webhook assinado antecipa as contas ativas apenas da conexão informada. A configuração existente precisa abranger os novos itens da mesma aplicação.
+- A fila inicia no máximo uma consulta automática por titular a cada ciclo de um minuto. Cada conta mantém seu horário e sua pausa. O webhook assinado antecipa as contas ativas apenas da conexão informada. A configuração existente precisa abranger os novos itens da mesma aplicação.
 
 ## Fase 5.12 — Avisos do Open Finance
 
-Aplique `20261225102839_pluggy_avisos.sql` após a fase 5.11 e publique `pluggy-check` e `pluggy-sync` com os módulos compartilhados atualizados. A central em Contas guarda os últimos 30 avisos por titular a partir da instalação. O Início mostra os não lidos. Uma importação manual confirmada com lançamentos gera aviso apenas na central. Sincronizações com importações, necessidade de revisão, falha ou problema de conexão também geram avisos. A validade próxima é verificada ao consultar a conexão nos últimos sete dias. Consultas sem novidades e adiamentos ficam silenciosos.
+Aplique `20261225102839_pluggy_avisos.sql` após a fase 5.11 e publique `pluggy-check` e `pluggy-sync` com os módulos compartilhados atualizados. O sino do Início reúne as notificações e permite filtrar os últimos 30 avisos bancários por titular. Uma importação manual confirmada com lançamentos gera aviso apenas na central. Sincronizações com importações, necessidade de revisão, falha ou problema de conexão também geram avisos. A validade próxima é verificada ao consultar a conexão nos últimos sete dias. Consultas sem novidades e adiamentos ficam silenciosos.
 
-Para validar, abra Contas → Avisos do Open Finance. Após a próxima importação, confira a conta e a quantidade, marque o aviso como lido e volte ao Início. O contador deve diminuir sem mudar o saldo ou o extrato.
+Para validar, abra **Início → Sino → Open Finance**. Após a próxima importação, confira a conta e a quantidade, marque o aviso como lido e volte a **Todos os avisos**. O contador deve diminuir sem mudar o saldo ou o extrato.
 
-O envio remoto é opcional por dispositivo e depende de build com EAS, credenciais FCM/APNs, permissão, token e execução agendada de `supabase/dispatch.mjs` com o segredo do servidor e EXPO_ACCESS_TOKEN (veja evolucao-local.md). O texto remoto é genérico. A central funciona sem esse serviço.
+O envio remoto é opcional por dispositivo. No Android, use um APK com Firebase e FCM V1 no EAS. Em **Sino → Preferências → Lembretes agendados → Configurar alertas**, escolha **Remoto**, habilite **Avisos do Open Finance** e salve. Permita as notificações do Android. Use **Testar push após salvar**, volte à tela inicial do telefone e aguarde até dois minutos. O teste usa a fila real sem criar lançamentos.
+
+A migração `20261228001255_push_android.sql` agenda o cron `meubolso-push` a cada minuto. A função de mesmo nome consome uma autorização de uso único antes de processar a fila. O agendamento aponta para o projeto do MeuBolso. Ajuste a URL ao instalar em outro ambiente. Não agende também o script Node. Se habilitar segurança adicional do Expo Push, configure EXPO_ACCESS_TOKEN nos segredos da função antes da ativação.
+
+O aviso bancário remoto é genérico e segue a opção do dispositivo. Os filtros individuais da central controlam a exibição no app. A saída automática por inatividade preserva os envios. Desative e salve ou use **Sair** com internet para cancelar. A migração `20261228002532_push_recibos.sql` agenda a consulta dos recibos após 15 minutos e remove registros de diagnóstico após um dia. Um recibo positivo confirma a aceitação pelo provedor, sem garantir a exibição no aparelho.
 
 ## Fase 5.13 — Estabilidade e validação
 

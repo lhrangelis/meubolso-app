@@ -2,6 +2,20 @@
 
 O perfil **development** permite depuração com expo-dev-client e Metro. O perfil **qa** é um APK interno com JavaScript embarcado, apropriado para O02 e abertura por notificação sem Metro. Ambos usam o ambiente EAS development e o identificador Android com.luisangelis.meubolso, escolhido para o projeto. Confirme o identificador caso já haja um app ou credenciais de assinatura vinculados. Instale uma variante por vez e termine a sincronização antes de trocar.
 
+## Android 1.0.0 · versionCode 4
+
+[Build QA no EAS](https://expo.dev/accounts/lhrangelis/projects/financas/builds/f5fc7ee3-7769-4139-8e94-9e03315492b2) · [Roteiro de instalação e entrega](qa/TESTES_PENDENTES.md)
+
+O APK foi gerado com a configuração do Firebase. A entrega de push no aparelho ainda está pendente. O perfil QA permite receber avisos de vínculos existentes. O painel para adicionar ou reconectar bancos é exclusivo do modo de desenvolvimento.
+
+### Reproduzir em outro ambiente
+
+1. Confira o pacote Android em `app.json` e o projeto EAS da sua equipe. Use o mesmo pacote ao cadastrar o aplicativo no Firebase. Configure o OAuth separadamente conforme o [guia de acesso](LOGIN_GOOGLE.md).
+2. Baixe o `google-services.json` do aplicativo Android e coloque-o na raiz. Esse arquivo entra na build e está ignorado pelo Git. Mantenha a chave privada da conta de serviço fora do repositório e do pacote.
+3. Cadastre a credencial de envio no EAS com `npx eas-cli@latest credentials -p android` em **Google Service Account → Push Notifications (FCM V1)**. Consulte o [guia do Expo](https://docs.expo.dev/push-notifications/fcm-credentials/).
+4. Confira o [banco e as URLs dos agendamentos](configuracao.md), publique [meubolso-push](../supabase/functions/meubolso-push/index.ts) junto do [módulo de envio](../supabase/functions/_shared/push.mjs) e valide o agendamento. A função autentica a chamada por uma autorização de uso único do Cron. A implantação usa `--no-verify-jwt` apenas para essa função neste passo.
+5. Configure as duas variáveis públicas do Supabase no ambiente EAS usado pelo perfil. Execute `npx eas-cli@latest build --platform android --profile qa`. Confira o APK, instale e execute P01 a P04. Não use o Expo Go para validar push.
+
 ## Rodada 04 · Android versionCode 3
 
 Ambos os APKs mantêm o nome de versão 1.0.0. Verifique o código 3 com ADB e o perfil no EAS. O perfil development tem a marca DEBUGGABLE. O qa deve abrir sem Metro. Use os IDs finais abaixo. Os artefatos intermediários a69196ef e 973cdd43 também mostram código 3 e antecedem o ajuste de autenticação ao tocar em um alerta.
