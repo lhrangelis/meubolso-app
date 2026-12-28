@@ -179,7 +179,7 @@ function SignIn({
         </Text>
         <Text style={s.muted}>
           {!client
-            ? 'O acesso pessoal aguarda a configuração do Supabase.'
+            ? 'Conheça o app com dados fictícios, sem cadastro. O acesso pessoal requer um projeto Supabase.'
             : recovery
               ? 'Escolha uma senha nova e entre novamente.'
               : create || forgot

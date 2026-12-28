@@ -2,6 +2,8 @@
 
 Aplicativo de finanças pessoais para acompanhar o saldo das contas, planejar gastos e simular compras antes de registrá-las. Desenvolvido com React Native, Expo e PostgreSQL via Supabase.
 
+**[Abrir a demonstração no navegador](https://lhrangelis.github.io/meubolso-app/)** · Sem cadastro nem instalação, no computador ou no celular. Usa dados fictícios.
+
 **Open Finance e notificações** · Android 1.0.0 (4) em validação · [38 cenários de teste](docs/qa/TESTES_PENDENTES.md)
 
 [Histórico de versões](CHANGELOG.md) · [Tags no GitHub](https://github.com/lhrangelis/meubolso-app/tags) · [Comparar com a Fase 5.1](https://github.com/lhrangelis/meubolso-app/compare/0e7267859ea5dfa27d138e541327b1f6a9eb7733...41d15298cb41b11a01764096a8bd833f0d0ab319)
@@ -16,7 +18,9 @@ Aplicativo de finanças pessoais para acompanhar o saldo das contas, planejar ga
 
 ## Experimentar sem cadastro
 
-Com Git, Node.js 24 e npm instalados, execute os comandos abaixo no PowerShell.
+Abra a [demonstração online](https://lhrangelis.github.io/meubolso-app/) e toque em **Explorar demonstração**.
+
+Para executar no seu computador, com Git, Node.js 24 e npm instalados, use os comandos abaixo no PowerShell.
 
 ```powershell
 git clone https://github.com/lhrangelis/meubolso-app.git
