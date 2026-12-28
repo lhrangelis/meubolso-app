@@ -1,6 +1,6 @@
 import { Spaces } from '../spaces';
 import { PluggyCheck } from '../pluggy-check';
-import { BankAlerts } from '../pluggy-alerts';
+import { useBankSync } from '../pluggy-alerts';
 import { CreditPanel } from '../credit';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
@@ -16,6 +16,7 @@ import {
 } from '../shared';
 import { useTheme } from '../theme';
 import { Action } from '../ui';
+import { BankChoices, BankLogo, hasLogo } from '../banks';
 import {
   balance,
   decimal,
@@ -31,7 +32,8 @@ import { useLedger } from '../state/ledger';
 export default function Accounts() {
   const { s, color, accent } = useTheme();
 
-  const { goals, cards, entries, accounts, amount, total, hidden, set, privateMode, owner } =
+  useBankSync();
+  const { goals, cards, entries, accounts, amount, total, hidden, set, privateMode } =
     useLedger();
   const [id, edit] = useState<string | null>(null);
   const [date, day] = useState(''),
@@ -121,20 +123,11 @@ export default function Accounts() {
             negativo, digite o sinal de menos.
           </Text>
           <Text style={s.label}>Instituição</Text>
-          <Choices
-            items={[
-              'Outra',
-              'Nubank',
-              'Itaú',
-              'Bradesco',
-              'Santander',
-              'Banco do Brasil',
-              'Caixa',
-              'Inter',
-              'C6 Bank',
-            ]}
+          <BankChoices
             value={details.institution ?? 'Outra'}
-            change={(institution) => configure({ ...details, institution })}
+            change={(institution) => configure({
+              ...details, institution, icon: hasLogo(institution) ? '' : details.icon,
+            })}
           />
           <Text style={s.label}>Tipo de conta</Text>
           <Choices
@@ -148,7 +141,15 @@ export default function Accounts() {
             value={details.modality ?? 'Corrente'}
             change={(modality) => configure({ ...details, modality })}
           />
-          <Appearance value={details} change={configure} />
+          {hasLogo(details.institution) && (
+            <LinkText
+              label={details.icon ? 'Usar logo do banco' : 'Usar símbolo personalizado'}
+              press={() => configure({ ...details, icon: details.icon ? '' : '▣' })}
+            />
+          )}
+          {(!hasLogo(details.institution) || !!details.icon) && (
+            <Appearance value={details} change={configure} />
+          )}
           {!!id && otherActive && (
             <LinkText
               label={
@@ -205,7 +206,6 @@ export default function Accounts() {
             </Text>
           )}
           <Action plus label="Nova conta" press={() => start()} />
-          {privateMode && !hidden && <BankAlerts key={owner} />}
           {!hidden && <CreditPanel />}
           {!hidden && <Spaces />}
           {__DEV__ && privateMode && !hidden && <PluggyCheck />}
@@ -213,16 +213,20 @@ export default function Accounts() {
             <Card key={a.id}>
               <View style={s.spread}>
                 <View style={[s.row, { flexShrink: 1 }]}>
-                  <View style={s.square}>
-                    <Text
-                      style={{
-                        color: a.tint ? accent(a.tint) : color.dark,
-                        fontSize: 22,
-                      }}
-                    >
-                      {a.icon || '▣'}
-                    </Text>
-                  </View>
+                  {a.institution && hasLogo(a.institution) && !a.icon ? (
+                    <BankLogo name={a.institution} />
+                  ) : (
+                    <View style={s.square}>
+                      <Text
+                        style={{
+                          color: a.tint ? accent(a.tint) : color.dark,
+                          fontSize: 22,
+                        }}
+                      >
+                        {a.icon || '▣'}
+                      </Text>
+                    </View>
+                  )}
                   <Text style={[s.body, { flexShrink: 1 }]}>{a.name}</Text>
                 </View>
                 <Text style={s.amount}>{amount(balance(a, entries))}</Text>

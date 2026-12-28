@@ -11,7 +11,8 @@
     },
     "android": {
       "package": "com.luisangelis.meubolso",
-      "versionCode": 3,
+      "googleServicesFile": "./google-services.json",
+      "versionCode": 4,
       "adaptiveIcon": {
         "backgroundColor": "#087F68",
         "foregroundImage": "./assets/brand-foreground.png",
@@ -36,7 +37,8 @@
         }
       ],
       "expo-notifications",
-      "expo-sharing"
+      "expo-sharing",
+      "expo-web-browser"
     ],
     "scheme": "financasdemo",
     "extra": {

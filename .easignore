@@ -52,7 +52,15 @@ supabase/.temp/
 *.cmd
 .claude/
 docs/
-supabase/
+supabase/migrations/
+supabase/dispatch.mjs
+supabase/functions/pluggy-check/
+supabase/functions/pluggy-sync/
+supabase/functions/meubolso-push/
+supabase/functions/_shared/pluggy.ts
+supabase/functions/_shared/push.mjs
+*firebase-adminsdk*.json
+*service-account*.json
 tests/
 
 .git/

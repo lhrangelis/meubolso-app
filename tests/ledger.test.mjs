@@ -1,5 +1,41 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { financialEvents } from '../src/domain/notifications.ts';
+
+test('Central separa limites, meta e saldo, incluindo o mês anterior na virada do ano', () => {
+  const now = new Date(2027,0,10).getTime();
+  const data = {
+    entries: [
+      { id:'1', kind:'Despesa', at:now, title:'Almoço', category:'Comida', cents:80 },
+      { id:'2', kind:'Receita', at:new Date(2026,11,30).getTime(), title:'Salário', cents:1000 },
+    ],
+    budgets:[{month:2027*12, category:'Comida', limit:100}],
+    goals:[{id:'g',name:'Viagem',target:100,saved:100}],
+  };
+  const kinds = () => financialEvents(data,99,100,now).map(e=>e.kind).sort();
+  assert.deepEqual(kinds(),['expense','goal','low','month','near']);
+  data.entries[0].cents = 100;
+  assert.deepEqual(kinds(),['expense','full','goal','low','month']);
+  assert.ok(!financialEvents(data,100,100,now).some(e=>e.kind==='low'));
+  assert.ok(!financialEvents(data,-1,null,now).some(e=>e.kind==='low'));
+});
+
+test('Central distingue Pix recebido, compra no cartão, pendências e aumento de assinatura', () => {
+  const now = new Date(2026,9,8).getTime();
+  const charge = {account:'a',kind:'Despesa',title:'Streaming',category:'Assinaturas',cents:1500,at:now};
+  const entries = [
+    {...charge,id:'new',card:'c',pending:true},
+    {...charge,id:'old',card:'c',at:new Date(2026,8,5).getTime(),cents:1000},
+    {...charge,id:'future',at:now+1000},
+    {...charge,id:'pending',pending:true},
+    {...charge,id:'pix',title:'Pix recebido',kind:'Receita'},
+    {...charge,id:'own',title:'Pix recebido',kind:'Transferência'},
+  ];
+  const kinds = () => financialEvents({entries,budgets:[],goals:[]},0,null,now).map(e=>e.kind).sort();
+  assert.deepEqual(kinds(),['expense','increase','month','pix']);
+  entries[0].series='Parcelado';
+  assert.deepEqual(kinds(),['expense','month','pix']);
+});
 import {
   exclusive,
   finishImport,
@@ -11,7 +47,7 @@ import {
 import {
   financeChannel,
   belongsToOtherAccount,
-  preserveLocalAlerts,
+  preserveAlerts,
   alertStep,
   AlertSetupError,
 } from '../src/domain/notificationSetup.ts';
@@ -765,15 +801,13 @@ test('QA02-01 · segundo toque após a gravação não inicia outro arquivo', as
   assert.equal(processing(), false);
 });
 
-test('QA03-BG · apenas a saída automática preserva avisos locais', () => {
-  assert.equal(preserveLocalAlerts('inactivity', false), true);
-  assert.equal(preserveLocalAlerts('signOut', false), false);
-  assert.equal(preserveLocalAlerts('signOut', true), false);
-  assert.equal(preserveLocalAlerts('inactivity', true), false);
+test('QA03-BG · a saída automática preserva avisos locais e remotos', () => {
+  assert.equal(preserveAlerts('inactivity'), true);
+  assert.equal(preserveAlerts('signOut'), false);
 });
 
 test('QA03-BG · troca de titular remove só os avisos financeiros alheios', () => {
-  for (const kind of ['bill', 'close', 'due', 'week', 'bank']) {
+  for (const kind of ['bill', 'close', 'due', 'week', 'bank', 'center']) {
     assert.equal(belongsToOtherAccount({ owner: 'C', kind }, 'B'), true);
     assert.equal(belongsToOtherAccount({ owner: 'C', kind }, 'C'), false);
   }

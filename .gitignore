@@ -42,6 +42,9 @@ yarn-error.*
 .env*
 !.env.example
 supabase/.temp/
+google-services.json
+*firebase-adminsdk*.json
+*service-account*.json
 
 # Evidências locais de QA
 /docs/qa/evidencias/

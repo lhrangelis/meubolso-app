@@ -8,6 +8,8 @@ import {
   type ReactNode,
 } from 'react';
 import { AppState, Text, TextInput, View, Pressable } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+import { signInWithGoogle } from './google';
 import {
   client,
   remember,
@@ -21,7 +23,7 @@ import { startInactivityTimer } from './inactivity';
 import { LedgerProvider } from '../state/ledger';
 import { Page, Card, ErrorText, LinkText } from '../shared';
 import { useTheme } from '../theme';
-import { Brand, Icon } from '../ui';
+import { Brand, Icon, LoadingScreen } from '../ui';
 import type { Session } from '@supabase/supabase-js';
 
 function Button({
@@ -84,6 +86,26 @@ function SignIn({
     show('');
     notify('');
   }
+  async function google() {
+    if (busy) return;
+    reveal(false);
+    wait(true);
+    show('');
+    notify('');
+    try {
+      const result = await signInWithGoogle();
+      if (typeof result === 'string') show(result);
+      else if (result) await enter(result);
+    } catch (error) {
+      show(
+        error instanceof Error && 'code' in error && error.code === 'ERR_WEB_BROWSER_BLOCKED'
+          ? 'Permita janelas pop-up para entrar com o Google.'
+          : 'Não foi possível entrar com o Google. Tente novamente.',
+      );
+    } finally {
+      wait(false);
+    }
+  }
   async function submit() {
     if (busy || !client) return;
     const address = email.trim().toLowerCase();
@@ -141,6 +163,7 @@ function SignIn({
       wait(false);
     }
   }
+  if (busy && step === 'login' && !recovery) return <LoadingScreen />;
   return (
     <Page accessPage>
       <Brand badge="Acesso pessoal" />
@@ -251,6 +274,31 @@ function SignIn({
             press={() => submit()}
             disabled={busy}
           />
+          {!recovery && step === 'login' && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Entrar com o Google"
+              disabled={busy}
+              onPress={google}
+              style={({ pressed }) => [
+                s.action,
+                {
+                  backgroundColor: color.paper,
+                  borderColor: color.fieldBorder,
+                  borderWidth: 1,
+                  opacity: busy || pressed ? 0.6 : 1,
+                },
+              ]}
+            >
+              <Svg width={20} height={20} viewBox="0 0 48 48">
+                <Path fill="#FFC107" d="M43.61 20H42v-.08H24v8h11.3A12 12 0 1 1 32.5 15.5l5.66-5.66A20 20 0 1 0 44 24c0-1.37-.14-2.7-.39-4Z" />
+                <Path fill="#FF3D00" d="m6.31 14.69 6.57 4.82A12 12 0 0 1 32.5 15.5l5.66-5.66A20 20 0 0 0 6.31 14.69Z" />
+                <Path fill="#4CAF50" d="M24 44c5.17 0 9.87-1.98 13.42-5.2l-6.19-5.24A12 12 0 0 1 12.72 28l-6.52 5.02A20 20 0 0 0 24 44Z" />
+                <Path fill="#1976D2" d="M43.61 20H24v8h11.3a12 12 0 0 1-4.07 5.56l6.19 5.24A19.93 19.93 0 0 0 44 24c0-1.37-.14-2.7-.39-4Z" />
+              </Svg>
+              <Text style={[s.body, { color: color.ink }]}>Entrar com o Google</Text>
+            </Pressable>
+          )}
           {!busy &&
             (recovery ? (
               <LinkText label="Cancelar" press={cancel} />
@@ -307,7 +355,7 @@ export function Access({ children }: { children: ReactNode }) {
   const [user, identify] = useState<string | null>(null);
   const [mode, setMode] = useState<
     'loading' | 'login' | 'demo' | 'private' | 'locked' | 'recovery'
-  >(mobile && client ? 'loading' : 'login');
+  >(client ? 'loading' : 'login');
   const renewTouch = useRef(() => {});
   const protectedDevice = useRef(false);
   const [resume, reconnect] =
@@ -363,6 +411,8 @@ export function Access({ children }: { children: ReactNode }) {
         setMode('recovery');
         return;
       }
+      if (!mobile && event === 'INITIAL_SESSION')
+        setMode((m) => (m === 'loading' ? 'login' : m));
       if (event === 'SIGNED_OUT') {
         reconnect(null);
         protectedDevice.current = false;
@@ -455,12 +505,7 @@ export function Access({ children }: { children: ReactNode }) {
       }
     };
   }, [mode, exit]);
-  if (mode === 'loading')
-    return (
-      <Page accessPage>
-        <Text style={s.muted}>Verificando sessão…</Text>
-      </Page>
-    );
+  if (mode === 'loading') return <LoadingScreen />;
   if (mode === 'login' || mode === 'recovery')
     return (
       <View style={s.page}>

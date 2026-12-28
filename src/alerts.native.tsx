@@ -10,7 +10,7 @@ import {
   needsAlertPreview,
   whenActive,
   belongsToOtherAccount,
-  preserveLocalAlerts,
+  preserveAlerts,
   type ExitReason,
 } from './domain/notificationSetup';
 import { AndroidImportance } from 'expo-notifications';
@@ -31,6 +31,7 @@ import {
 const previewOnly = needsAlertPreview(
   Platform.OS === 'android', isRunningInExpoGo(), Constants.expoVersion, Number(Platform.Version),
 );
+const projectId = Constants.easConfig?.projectId ?? Constants.expoConfig?.extra?.eas?.projectId ?? process.env.EXPO_PUBLIC_EAS_PROJECT_ID;
 const titles = {
   bill: 'Conta vence amanhã',
   due: 'Fatura vence hoje',
@@ -80,10 +81,12 @@ async function removeOtherAlerts(owner: string) {
 export async function stopAlerts(owner: string, reason: ExitReason) {
   await run(async () => {
     const prefs = await read(owner);
-    if (!prefs || preserveLocalAlerts(reason, prefs.remote)) return;
-    await cancel(owner);
-    if (prefs.remote) await remote(prefs.device, []);
-    await AsyncStorage.removeItem(key(owner));
+    if (preserveAlerts(reason)) return;
+    if (prefs) {
+      await cancel(owner);
+      if (prefs.remote) await remote(prefs.device, []);
+      await AsyncStorage.removeItem(key(owner));
+    }
     for (const n of await N.getPresentedNotificationsAsync())
       if (n.request.content.data?.owner === owner)
         await N.dismissNotificationAsync(n.request.identifier);
@@ -133,7 +136,6 @@ async function update(
   const items = calendarAlerts(entries, cards, prefs.enabled);
   if (prefs.remote && enabled) {
     await alertStep('remote', async () => {
-      const projectId = process.env.EXPO_PUBLIC_EAS_PROJECT_ID;
       if (!projectId) throw Error();
       const token = (await N.getExpoPushTokenAsync({ projectId })).data;
       await remote(prefs.device, items, token, prefs.bank);
@@ -162,6 +164,27 @@ async function update(
       AsyncStorage.setItem(key(owner), JSON.stringify(prefs)),
     );
 }
+export async function enableDeviceNotices() {
+  if (previewOnly) return false;
+  const channelId = financeChannel(Platform.OS === 'android', Number(Platform.Version), isRunningInExpoGo());
+  if (channelId) {
+    const channel = await N.setNotificationChannelAsync(channelId, {
+      name: 'Finanças', importance: AndroidImportance.DEFAULT,
+    });
+    if (!channel || channel.importance === AndroidImportance.NONE) return false;
+  }
+  return (await N.requestPermissionsAsync()).granted;
+}
+
+export async function notifyDevice(owner: string, title: string) {
+  if (previewOnly || !(await N.getPermissionsAsync()).granted) throw Error();
+  const channelId = financeChannel(Platform.OS === 'android', Number(Platform.Version), isRunningInExpoGo());
+  await N.scheduleNotificationAsync({
+    content: { title: 'MeuBolso', body: title, data: { owner, kind: 'center' } },
+    trigger: channelId ? { channelId } : null,
+  });
+}
+
 N.setNotificationHandler({
   handleNotification: async () => ({
     shouldShowBanner: true,
@@ -192,7 +215,8 @@ export function Listener() {
         const data = request.content.data;
         N.clearLastNotificationResponse();
         if (data?.owner !== owner) return;
-        if (
+        if (data.kind === 'center' || data.kind === 'test') router.dismissTo('/');
+        else if (
           data.kind === 'bill' &&
           typeof data.entry === 'string' &&
           entries.some((e) => e.id === data.entry)
@@ -201,7 +225,9 @@ export function Listener() {
           router.push({ pathname: '/despesa', params: { id: data.entry } });
         } else if (data.kind === 'week')
           router.push({ pathname: '/dashboard', params: { week: '1' } });
-        else if (data.kind === 'due' || data.kind === 'close' || data.kind === 'bank')
+        else if (data.kind === 'bank')
+          router.navigate({ pathname: '/', params: { notices: 'bank' } });
+        else if (data.kind === 'due' || data.kind === 'close')
           router.push('/contas');
       },
     );
@@ -219,7 +245,25 @@ export function Alerts() {
     { s } = useTheme();
   const [prefs, set] = useState<Prefs>(),
     [info, notify] = useState('');
+  const [testing, test] = useState(false);
   if (!owner) return null;
+  async function sendTest() {
+    test(true);
+    try {
+      const saved = await read(owner);
+      if (!saved?.remote || !client) {
+        notify('Selecione Remoto, escolha os avisos e salve antes de testar.');
+        return;
+      }
+      const { error } = await client.rpc('financas_push_test', { device_id: saved.device });
+      if (error) throw error;
+      notify('Teste agendado. Volte à tela inicial do celular e aguarde até dois minutos sem sair da conta.');
+    } catch {
+      notify('Não foi possível agendar o teste. Salve os alertas e tente novamente.');
+    } finally {
+      test(false);
+    }
+  }
   async function configure() {
     try {
       set(
@@ -243,7 +287,7 @@ export function Alerts() {
         bank: choice.remote && !!choice.bank,
       };
       await run(() => update(owner, entries, cards ?? [], next));
-      set(undefined);
+      set(next.remote ? next : undefined);
       notify(
         next.enabled.length || next.bank ? 'Alertas configurados.' : 'Alertas desativados.',
       );
@@ -290,7 +334,7 @@ export function Alerts() {
               />
             );
           })}
-          {!previewOnly && !!process.env.EXPO_PUBLIC_EAS_PROJECT_ID && (
+          {!isRunningInExpoGo() && !!projectId && (
             <>
               <Choices
                 items={['Local', 'Remoto']}
@@ -301,7 +345,8 @@ export function Alerts() {
                 <>
                   <LinkText label={(prefs.bank ? '✓ ' : '○ ') + 'Avisos do Open Finance'}
                     press={() => set({ ...prefs, bank: !prefs.bank })} />
-                  <Text style={s.muted}>O envio remoto requer o serviço de notificações ativo. O aviso não mostra valores nem instituições.</Text>
+                  <Text style={s.muted}>Receba lembretes e avisos bancários mesmo com o app fechado. O aviso não mostra valores nem instituições. Para interromper, desative e salve ou saia da conta com internet.</Text>
+                  <LinkText label={testing ? 'Agendando…' : 'Testar push após salvar'} disabled={testing} press={sendTest} />
                 </>
               )}
             </>

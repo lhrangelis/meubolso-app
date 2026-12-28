@@ -1,4 +1,4 @@
-import { Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import type { Category } from './domain/ledger';
 
@@ -55,7 +55,35 @@ export function Icon({
     </Svg>
   );
 }
-export function Brand({ badge = 'Demonstração' }: { badge?: string }) {
+function BrandMark({ size }: { size: number }) {
+  const { color } = useTheme();
+  return (
+    <Svg width={size} height={size} viewBox="0 0 34 34">
+      <Path
+        fill={color.brand}
+        d="M2 14Q2 10 6 8L30 0V8L2 18ZM2 21L25 13V21L2 29Z"
+      />
+      <Path fill="#56C6A3" d="M2 32L17 27V34H2Z" />
+    </Svg>
+  );
+}
+
+export function LoadingScreen() {
+  const { s, color } = useTheme();
+  return (
+    <View style={[s.page, { alignItems: 'center', justifyContent: 'center', gap: 16 }]}>
+      <BrandMark size={84} />
+      <Text style={[s.title, { fontSize: 34, letterSpacing: -1.2 }]}>MeuBolso</Text>
+      <ActivityIndicator
+        style={{ marginTop: 12 }}
+        color={color.brand}
+        accessibilityLabel="Carregando MeuBolso"
+      />
+    </View>
+  );
+}
+
+export function Brand({ badge = 'Demonstração', children }: { badge?: string; children?: React.ReactNode }) {
   const { s, color, mode, toggle } = useTheme();
   const { width, fontScale } = useWindowDimensions();
   const compact = width / fontScale < 370;
@@ -69,17 +97,11 @@ export function Brand({ badge = 'Demonstração' }: { badge?: string }) {
   return (
     <View style={[s.spread, { flexWrap: fontScale > 1.2 ? 'wrap' : 'nowrap' }]}>
       <View style={[s.row, { gap: 9 }]}>
-        <Svg width={34} height={34} viewBox="0 0 34 34">
-          <Path
-            fill={color.brand}
-            d="M2 14Q2 10 6 8L30 0V8L2 18ZM2 21L25 13V21L2 29Z"
-          />
-          <Path fill="#56C6A3" d="M2 32L17 27V34H2Z" />
-        </Svg>
+        <BrandMark size={34} />
         <Text style={[s.title, { fontSize: compact ? 21 : 24 }]}>MeuBolso</Text>
       </View>
       <View style={[s.row, { gap: 8, flexShrink: 1 }]}>
-        <Text
+        {(!children || !compact) && <Text
           accessibilityLabel={badge}
           style={[
             s.badge,
@@ -87,7 +109,8 @@ export function Brand({ badge = 'Demonstração' }: { badge?: string }) {
           ]}
         >
           {status}
-        </Text>
+        </Text>}
+        {children}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={

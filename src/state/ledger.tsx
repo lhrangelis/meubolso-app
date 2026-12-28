@@ -7,7 +7,7 @@ import {
   type ReactNode,
   type SetStateAction,
 } from 'react';
-import { Text, Pressable, View, ActivityIndicator } from 'react-native';
+import { Text, Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   categoryNames,
@@ -19,6 +19,7 @@ import {
 import { cache, restoreCache, enqueue, flush } from '../backend/offline';
 import { loadData, persist, type Snapshot } from '../backend/storage';
 import { useTheme } from '../theme';
+import { LoadingScreen } from '../ui';
 
 function useStore(
   privateMode: boolean,
@@ -103,7 +104,12 @@ function useStore(
       signal('Cache local indisponível');
     }
   }
-  async function refresh(force = false) {
+  const lastBankImport = useRef('');
+  async function refresh(force = false, bankImport?: string) {
+    if (bankImport && (
+      bankImport === lastBankImport.current || locked || queued ||
+      status !== 'ready' || snapshot !== activeSnapshot.current
+    )) return;
     if (queued && !force) return retry();
     if (!privateMode || lock.current || sending.current) return;
     lock.current = true;
@@ -116,6 +122,7 @@ function useStore(
       if (queued) await cache(owner, latest);
       else await remember(latest);
       commitLocal(latest);
+      if (bankImport) lastBankImport.current = bankImport;
       signal('');
       confirm(false);
       setStatus('ready');
@@ -238,6 +245,7 @@ function useStore(
     privateMode,
     leave,
     refresh: () => refresh(),
+    refreshBankImport: (id: string) => refresh(false, id),
     refreshing,
     refreshFailed,
     status,
@@ -263,7 +271,7 @@ export function LedgerProvider({
 
   const store = useStore(privateMode, leave, owner, locked);
   const { status } = store;
-  const busy = status === 'loading' || status === 'saving';
+  if (status === 'loading') return <LoadingScreen />;
   if (
     status !== 'ready' &&
     status !== 'saving' &&
@@ -274,35 +282,21 @@ export function LedgerProvider({
     return (
       <SafeAreaView style={s.page}>
         <View style={s.wrap}>
-          {busy && (
-            <ActivityIndicator
-              color={color.brand}
-              accessibilityLabel="Carregando dados"
-            />
-          )}
-          <Text style={s.title}>
-            {busy
-              ? 'Carregando seus dados…'
-              : 'Não foi possível carregar os dados'}
+          <Text style={s.title}>Não foi possível carregar os dados</Text>
+          <Text style={s.muted}>
+            Confira a conexão e recarregue a versão do servidor. Verifique
+            os lançamentos antes de repetir uma alteração.
           </Text>
-          {!busy && (
-            <>
-              <Text style={s.muted}>
-                Confira a conexão e recarregue a versão do servidor. Verifique
-                os lançamentos antes de repetir uma alteração.
-              </Text>
-              <Pressable
-                accessibilityRole="button"
-                style={s.action}
-                onPress={store.refresh}
-              >
-                <Text style={{ color: color.onBrand }}>Recarregar</Text>
-              </Pressable>
-              <Pressable accessibilityRole="button" onPress={leave}>
-                <Text style={s.body}>Sair da conta</Text>
-              </Pressable>
-            </>
-          )}
+          <Pressable
+            accessibilityRole="button"
+            style={s.action}
+            onPress={store.refresh}
+          >
+            <Text style={{ color: color.onBrand }}>Recarregar</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={leave}>
+            <Text style={s.body}>Sair da conta</Text>
+          </Pressable>
         </View>
       </SafeAreaView>
     );

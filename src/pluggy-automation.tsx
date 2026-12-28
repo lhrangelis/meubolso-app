@@ -21,7 +21,7 @@ type Schedule = {
 };
 
 const outcomes: Record<string, string> = {
-  current: 'Sem novos movimentos.',
+  current: 'Nenhum movimento novo disponível na Pluggy nessa consulta.',
   retry: 'Consulta adiada. Uma nova tentativa será feita automaticamente.',
   review: 'Há movimentos para revisar. Abra Conciliação bancária para conferir.',
   connection: 'Confira o consentimento e a conexão no Passport.',
@@ -46,11 +46,13 @@ function describe(result: string | null, count: number) {
   return outcomes[result ?? ''] ?? 'Resultado indisponível.';
 }
 
-export function PluggyAutomation({ linked, available, pending, verify, wait }: {
+export function PluggyAutomation({ linked, available, pending, verify, wait, review, onChange }: {
   linked: Account[];
   available: boolean;
   pending: string;
   verify: () => void;
+  review: (account: string) => void;
+  onChange: () => void;
   wait: (value: boolean) => void;
 }) {
   const busy = !!pending;
@@ -61,12 +63,14 @@ export function PluggyAutomation({ linked, available, pending, verify, wait }: {
   const [history, showHistory] = useState(false);
   const [message, notify] = useState('');
   const [selected, select] = useState('');
+  const [activation, setActivation] = useState<'idle' | 'pending' | 'ineligible' | 'failed'>('idle');
   const blocked = busy || !!queued || status !== 'ready' || refreshing || !available;
 
   async function request(action: 'status' | 'enable' | 'pause' | 'test_webhook', account = schedule?.account) {
     if (!client || busy || (action === 'enable' && blocked)) return;
     wait(true);
     notify('');
+    if (action === 'enable') setActivation('pending');
     try {
       const response = await client.functions.invoke('pluggy-check', {
         body: { action, account },
@@ -76,14 +80,25 @@ export function PluggyAutomation({ linked, available, pending, verify, wait }: {
         return;
       }
       if (response.data?.code === 'ineligible') {
+        if (action === 'enable') {
+          setActivation('ineligible');
+          return;
+        }
         notify('Use uma conta ativa, sem compartilhamento e com histórico importado.');
         return;
       }
       if (response.error || response.data?.code !== 'automation' || response.data.account !== account) throw Error();
+      if (action === 'enable' && response.data.enabled !== true) throw Error();
       setSchedule(response.data);
+      onChange();
       select('');
+      if (action === 'enable') notify('Sincronização automática ativada.');
       if (action === 'status' && response.data.lastRun && !blocked) await refresh();
     } catch {
+      if (action === 'enable') {
+        setActivation('failed');
+        return;
+      }
       notify('Não foi possível confirmar o estado. Confira a sessão e consulte novamente.');
     } finally {
       wait(false);
@@ -116,7 +131,7 @@ export function PluggyAutomation({ linked, available, pending, verify, wait }: {
           {schedule.lastRun && (
             <View style={{ gap: 4 }}>
               <View style={s.spread}>
-                <Text style={s.muted}>Última tentativa</Text>
+                <Text style={s.muted}>Última consulta à Pluggy</Text>
                 <Text style={s.label}>{dateLabel(schedule.lastRun)}</Text>
               </View>
               <Text style={s.body}>
@@ -160,15 +175,33 @@ export function PluggyAutomation({ linked, available, pending, verify, wait }: {
           ) : selected ? (
             <>
               <Text style={s.body}>
-                O servidor verificará os últimos 90 dias a cada 6 horas, mesmo com o app fechado.
-                Novos movimentos efetivados e suas categorias serão gravados sem confirmação quando o saldo conferir.
+                O servidor consultará os últimos 90 dias a cada 6 horas e após avisos da Pluggy, mesmo com o app fechado.
+                Novos movimentos efetivados serão gravados quando o saldo conferir. Transferências próprias entram em cada conta conforme o banco informar.
                 Lotes com divergências ficam para revisão. A pausa preserva o histórico.
               </Text>
-              <Action label="Confirmar ativação" disabled={blocked} press={() => request('enable')} />
+              {activation === 'failed' ? (
+                <Text accessibilityRole="alert" style={[s.body, { color: color.expense }]}>
+                  Não foi possível confirmar a ativação. Confira a conexão e toque em Atualizar sincronização antes de tentar de novo.
+                </Text>
+              ) : activation === 'ineligible' ? (
+                <Text accessibilityRole="alert" style={[s.body, { color: color.expense }]}>
+                  Sincronização não ativada. Revise o extrato e confirme a primeira importação. Se já fez isso, confira se a conta está ativa e sem compartilhamento.
+                </Text>
+              ) : null}
+              {activation === 'ineligible' ? (
+                <Action label={pending === 'statement' ? 'Preparando extrato…' : 'Revisar 90 dias'}
+                  disabled={blocked} press={() => review(selected)} />
+              ) : activation === 'failed' ? (
+                <Action label="Atualizar sincronização" disabled={busy} press={() => request('status', selected)} />
+              ) : (
+                <Action label={activation === 'pending' ? 'Ativando…' : 'Confirmar ativação'}
+                  disabled={blocked} press={() => request('enable', selected)} />
+              )}
               <LinkText label="Cancelar" disabled={busy} press={() => select('')} />
             </>
           ) : linked.filter(a => !a.archived && schedule.account === a.id).map(a => (
-            <Action key={a.id} label={'Ativar para ' + a.name} disabled={blocked} press={() => select(a.id)} />
+            <Action key={a.id} label={'Ativar para ' + a.name} disabled={blocked}
+              press={() => { setActivation('idle'); select(a.id); }} />
           ))}
         </View>
       )}

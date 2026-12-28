@@ -20,8 +20,9 @@ const vars = {
 };
 const connected = { id: item, connector: { id: 200, name: 'MeuPluggy' }, status: 'UPDATED' };
 
-async function probe({ id = owner, result = connected, claim = true, auth = true, config = vars, input = {}, rows = [], pages = [], provider = item, source } = {}) {
+async function probe({ id = owner, result = connected, claim = true, auth = true, config = vars, input = {}, rows = [], pages = [], provider = item, source, registered = [], syncState } = {}) {
   const calls = [];
+  let outcome;
   const request = new Request('https://db.invalid', {
     method: 'POST', headers: auth ? { authorization: 'Bearer personal' } : {},
     body: JSON.stringify({ owner: item, itemId: owner, ...input }),
@@ -37,7 +38,16 @@ async function probe({ id = owner, result = connected, claim = true, auth = true
       assert.match(args.p_source,/^[0-9a-f]{64}$/);
       return Response.json(true);
     }
-    if (url.endsWith('/pluggy_sources')) return Response.json([{account:'local',institution:'Nubank',source}]);
+    if (url.endsWith('/pluggy_passport_items')) return Response.json(registered);
+    if (url.endsWith('/pluggy_connect')) {
+      const args=JSON.parse(opts.body);
+      assert.equal(args.p_passport,input.passport ?? null);
+      assert.equal(args.p_url,vars.SUPABASE_URL);
+      assert.equal(args.p_owner,owner);
+      assert.equal(args.p_token,owner);
+      return Response.json({code:'sync_queued',ticket:owner,account:'local'});
+    }
+    if (url.endsWith('/pluggy_sources')) return Response.json([{account:'local',institution:'Nubank',source,sync:syncState}]);
     if (url.endsWith('/pluggy_rules')) {
       const args = JSON.parse(opts.body);
       assert.equal(args.p_owner,owner);
@@ -57,6 +67,14 @@ async function probe({ id = owner, result = connected, claim = true, auth = true
     if (url.endsWith('/pluggy_auto')) {
       const args = JSON.parse(opts.body);
       assert.equal(args.p_owner, owner);
+      if (input.action==='link_auto') {
+        if (args.p_op==='status') return Response.json({code:'automation',account:'local',...outcome});
+        assert.equal(args.p_args.ticket,owner);
+        if (args.p_op==='claim') return Response.json({code:'claimed',account:'local',revision:4});
+        outcome=args.p_args.error ? {result:args.p_args.error,count:0} :
+          {result:'imported',count:args.p_args.report.rows.length};
+        return Response.json({code:outcome.result});
+      }
       if (['disconnect','reconnect'].includes(args.p_op)) {
         assert.equal(args.p_args.account,'local');
         assert.equal(args.p_args.ticket,undefined);
@@ -196,6 +214,47 @@ test('Avisos: sinaliza validade próxima após verificar a conexão e não expõ
   assert.equal(payload.channelId,'finance');
 });
 
+test('Push: teste sem dados da conta bancária, sem cabeçalho inválido e com nova tentativa em falhas', async () => {
+  const {dispatch}=await import('../supabase/dispatch.mjs');
+  const calls=[];
+  const worker={rpc:async (_,args)=>{
+    calls.push(args.done);
+    return {data:args.done?[]:[{owner,kind:'test',entry:'private',token:'token'}]};
+  }};
+  for (const response of [
+    new Response(null,{status:503}),
+    Response.json({data:[]}),
+    Response.json({data:[{status:'error',details:{error:'InvalidCredentials'}}]}),
+  ]) await assert.rejects(dispatch(worker,async()=>response));
+  assert.deepEqual(calls,[false,false,false]);
+  await dispatch(worker,async (_,opts)=>{
+    assert.equal(opts.headers.Authorization,undefined);
+    const [item]=JSON.parse(opts.body);
+    assert.deepEqual(item.data,{owner,kind:'test'});
+    assert.match(item.body,/Teste de notificações/);
+    return Response.json({data:[{status:'ok'}]});
+  });
+  assert.deepEqual(calls,[false,false,false,false,true]);
+});
+
+test('Push: associa o recibo ao envio correto e deixa respostas ausentes para a próxima consulta', async () => {
+  const {checkReceipts,dispatch}=await import('../supabase/functions/_shared/push.mjs');
+  const saved=[];
+  const rpc=async (name,args)=>{
+    if(name==='financas_dispatch')return {data:args.done?[]:[{owner,kind:'test',token:'sample'}]};
+    if(args.op==='pending')return {data:['id1','id2']};
+    saved.push(args);
+  };
+  await dispatch({rpc},async()=>Response.json({data:[{status:'ok',id:'id1'}]}),undefined,true);
+  await checkReceipts(rpc,async (url,options)=>{
+    assert.ok(url.endsWith('/getReceipts'));
+    assert.deepEqual(JSON.parse(options.body),{ids:['id1','id2']});
+    return Response.json({data:{id1:{status:'ok'}}});
+  });
+  assert.deepEqual(saved,[{op:'store',payload:[{id:'id1',token:'sample',status:null}]},
+    {op:'finish',payload:[{id:'id1',status:'ok'}]}]);
+});
+
 test('Pluggy: distingue autorização expirada, login e data de validade sem expor erros do banco', async () => {
   for (const [change,code] of [
     [{consentExpiresAt:'2025-01-01T00:00:00Z'},'consent_expired'],
@@ -233,6 +292,12 @@ test('Pluggy: recusa duplicação, conta de outro item e saldos inválidos', asy
 
 test('Pluggy: vínculo usa titular da sessão e exige dados da prévia', async () => {
   const input = {action:'link', token:owner, cents:42, revision:3, account:'2'};
+  const automatic = {...input,action:'link_auto',url:'https://other.invalid',account:null,name:'Banco'};
+  const [status,data]=await probe({input:automatic,rows:[bank],pages:[{results:[movement],next:null}]});
+  assert.deepEqual([status,data],[200,{code:'sync_queued',initial:'imported',count:1}]);
+  assert.equal((await probe({input:automatic,result:{...connected,status:'UPDATING'}}))[1].initial,'retry');
+  assert.deepEqual(await probe({input:automatic,id:item}),[403,{code:'forbidden'},1]);
+  assert.deepEqual(await probe({input:{...automatic,token:''}}),[400,{code:'invalid'},1]);
   assert.deepEqual(await probe({input}), [200,{code:'linked_ok'},2]);
   assert.deepEqual(await probe({input,id:item}), [403,{code:'forbidden'},1]);
   assert.deepEqual(await probe({input:{...input,cents:1.5}}), [400,{code:'invalid'},1]);
@@ -260,8 +325,8 @@ test('Instituições: credenciais extras ficam no servidor e a conta define o it
   for (const secret of [provider,source,bank.id,item]) assert.ok(!JSON.stringify([preview,directory]).includes(secret));
   const [,statement]=await probe({...nu,input:{...query,institution:'Mercado Pago'},pages:[{results:[movement],next:null}]});
   assert.equal(statement.code,'statement');
-  assert.deepEqual(await probe({...nu,input:query,config:vars}),[409,{code:'source_missing'},2]);
-  assert.deepEqual(await probe({...nu,input:{action:'accounts',institution:'Outro'}}),[409,{code:'source_missing'},1]);
+  assert.deepEqual(await probe({...nu,input:query,config:vars}),[409,{code:'source_missing'},4]);
+  assert.deepEqual(await probe({...nu,input:{action:'accounts',institution:'Outro'}}),[409,{code:'source_missing'},2]);
   assert.equal((await probe({...nu,input:{action:'accounts',institution:'Nubank'},rows:[bank]}))[1].code,'accounts');
   for(const extra of ['not-json',JSON.stringify({Nubank:item}),JSON.stringify({Nubank:'inválido'})]){
     const bad={...vars,PLUGGY_EXTRA_ITEMS:extra};
@@ -269,11 +334,28 @@ test('Instituições: credenciais extras ficam no servidor e a conta define o it
     assert.equal((await probe({config:bad}))[1].code,'verified');
   }
 });
+test('Passport: valida o Santander, restringe a consulta ao titular e não expõe o Item ID',async()=>{
+  const provider='00000000-0000-4000-8000-000000000016';
+  const input={action:'passport',institution:'Santander',passport:provider};
+  const setup={input,provider,result:{...connected,id:provider},rows:[{...bank,itemId:provider}]};
+  assert.equal((await probe({...setup,id:item}))[0],403);
+  assert.equal((await probe({input:{...input,passport:'invalid'}}))[0],400);
+  const [,preview]=await probe(setup);
+  assert.equal(preview.code,'preview');
+  const registered=[{institution:'Santander',item:provider}];
+  assert.equal((await probe({...setup,registered}))[0],409);
+  const [,directory]=await probe({input:{action:'institutions'},registered});
+  assert.ok(directory.names.includes('Santander'));
+  assert.ok(!JSON.stringify([preview,directory]).includes(provider));
+  assert.equal((await probe({...setup,input:{...input,action:'link_auto',account:null,name:'Santander',token:owner,cents:42,revision:1}}))[1].code,'sync_queued');
+});
 test('Conciliação: só o titular consulta, sem aceitar saldo ou extrato do cliente', async () => {
   const input={...query,action:'reconcile',packet:{balance:0,rows:[]}};
   assert.deepEqual(await probe({input,id:item}),[403,{code:'forbidden'},1]);
   assert.deepEqual(await probe({input:{...input,revision:-1}}),[400,{code:'invalid'},1]);
-  assert.deepEqual(await probe({input,claim:false}),[429,{code:'wait'},3]);
+  assert.deepEqual(await probe({input,claim:false}),[429,{code:'wait'},4]);
+  for (const action of ['statement','reconcile'])
+    assert.deepEqual(await probe({input:{...input,action},syncState:'waiting'}),[409,{code:'initial_running'},3]);
   const [status,data]=await probe({input,rows:[bank],pages:[{results:[movement],next:null}]});
   assert.deepEqual([status,data],[200,{code:'reconciled',matched:1,packet:null}]);
 });
@@ -507,6 +589,7 @@ test('Webhook: exige corpo original assinado, prazo e item correto, sem seguir l
     const req=new Request('https://db.invalid',{method:'POST',body:payload,
       headers:{'X-Pluggy-Signature':'t='+stamp+',v1='+sig}});
     return (await sync(req,env,async(url,options)=>{
+      if(url.endsWith('/pluggy_passport_items')) return Response.json([]);
       calls.push([url,JSON.parse(options.body)]);
       return Response.json({code:'received'});
     })).status;
@@ -594,10 +677,10 @@ test('Cron: item adicional usa somente sua conexão e nunca recorre ao Mercado P
   const extra='00000000-0000-4000-8000-000000000022';
   const digest=async id=>Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(id))).toString('hex');
   const source=await digest(extra), hash=await digest(bank.id);
-  for(const configured of [true,false]){
+  for(const configured of [true,false,'passport']){
     const called=[];
     let finish;
-    const env=key=>key==='PLUGGY_EXTRA_ITEMS' && configured?JSON.stringify({Nubank:extra}):vars[key];
+    const env=key=>key==='PLUGGY_EXTRA_ITEMS' && configured===true?JSON.stringify({Nubank:extra}):vars[key];
     const req=new Request(vars.SUPABASE_URL,{method:'POST',headers:{'x-job-ticket':owner}});
     const res=await sync(req,env,async(url,opts)=>{
       called.push(url);
@@ -607,6 +690,7 @@ test('Cron: item adicional usa somente sua conexão e nunca recorre ao Mercado P
         finish=args.p_args;
         return Response.json({code:'current'});
       }
+      if(url.endsWith('/pluggy_passport_items')) return Response.json(configured==='passport'?[{institution:'Santander',item:extra}]:[]);
       if(url.endsWith('/pluggy_statement')) return Response.json({source,hash});
       if(url.endsWith('/pluggy_claim')||url.endsWith('/pluggy_verified')) return Response.json(true);
       if(url.endsWith('/auth')) return Response.json({apiKey:'private'});

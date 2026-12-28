@@ -1,5 +1,8 @@
 import type { ExitReason } from './domain/notificationSetup';
 
+export async function enableDeviceNotices() { return false; }
+export async function notifyDevice(_owner: string, _title: string) {}
+
 export function Alerts() {
   return null;
 }

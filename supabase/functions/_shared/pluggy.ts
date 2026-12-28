@@ -153,6 +153,17 @@ async function context(env: Env, send: typeof fetch) {
 
 type Context = Awaited<ReturnType<typeof context>>;
 
+async function includePassport(ctx: Context) {
+  const items: {institution: string; item: string}[] = await ctx.rpc('pluggy_passport_items', {
+    p_owner: ctx.owner, p_item: ctx.hash,
+  });
+  for (const { institution, item } of items) {
+    if (!uuid.test(item) || ctx.sources.some(s => s.item === item ||
+      s.institution.toLowerCase() === institution.toLowerCase())) continue;
+    ctx.sources.push({ institution, item, source: await fingerprint(item) });
+  }
+}
+
 export async function check(req: Request, env: Env, send = fetch) {
   if (req.method === 'OPTIONS') return new Response(null, { headers });
   if (req.method !== 'POST') return reply('method', 405);
@@ -174,14 +185,15 @@ export async function check(req: Request, env: Env, send = fetch) {
     const { rpc, hash } = ctx;
     const input = req.body ? await req.json() : {};
     if (input.action === 'institutions') {
-      const links: { account: string; source: string; institution: string }[] =
+      await includePassport(ctx);
+      const links: { account: string; source: string; institution: string; sync?: string }[] =
         await rpc('pluggy_sources', { p_owner: owner, p_item: hash });
       return Response.json({
         code: 'institutions', invalidExtras: ctx.invalidExtras,
         names: ctx.sources.map(s => s.institution),
         links: links.map(l => {
           const known = ctx.sources.find(s => s.source === l.source);
-          return { account: l.account, institution: known?.institution ?? l.institution + ' (indisponível)', available: !!known };
+          return { account: l.account, institution: known?.institution ?? l.institution + ' (indisponível)', available: !!known, sync: l.sync };
         }),
       }, { headers });
     }
@@ -230,16 +242,48 @@ export async function check(req: Request, env: Env, send = fetch) {
       const result = await ctx.auto(input.action, { account: input.account, url: base });
       return Response.json({ ...result, signed: validSecret(env('PLUGGY_WEBHOOK_SECRET')) }, { headers });
     }
-    if (input.action === 'link') {
+    if (input.action === 'passport') {
+      const { passport, institution } = input;
+      if (typeof passport !== 'string' || !uuid.test(passport) || typeof institution !== 'string' ||
+          !/^[\p{L}\d][\p{L}\d .&-]{0,39}$/u.test(institution) || uuid.test(institution))
+        return reply('invalid_passport',400);
+      await includePassport(ctx);
+      const item = passport.toLowerCase();
+      if (ctx.sources.some(s => s.item === item || s.institution.toLowerCase() === institution.toLowerCase()))
+        return reply('already_configured',409);
+      if ((await rpc('pluggy_claim', { p_owner: owner })) !== true) return reply('wait',429);
+      return await readProvider(ctx, { institution, item, source: await fingerprint(item) },
+        true, '', async () => null);
+    }
+    if (input.action === 'link' || input.action === 'link_auto') {
       const { token, cents, revision, account, name } = input;
       if (!uuid.test(token) || !Number.isSafeInteger(cents) || Math.abs(cents) > 9999999999 ||
           !Number.isSafeInteger(revision) || revision < 0 ||
           (account === null ? typeof name !== 'string' || name.length > 60 :
             typeof account !== 'string' || !account || account.length > 64)) return reply('invalid', 400);
-      const result = await rpc('pluggy_link', {
+      const automatic = input.action === 'link_auto';
+      if (input.passport !== undefined && (typeof input.passport !== 'string' || !uuid.test(input.passport)))
+        return reply('invalid_passport',400);
+      const args = {
         p_owner: owner, p_item: hash, p_token: token, p_cents: cents, p_revision: revision,
         p_account: account, p_name: account === null ? name : null,
-      });
+      };
+      if (automatic) {
+        const job = await rpc('pluggy_connect', { ...args, p_url: ctx.base, p_passport: input.passport ?? null });
+        if (job.code !== 'sync_queued') return reply(job.code, 409);
+        try {
+          await runJob(ctx, job.ticket, true);
+          const status = await ctx.auto('status', { account: job.account });
+          if (status.code === 'automation' && status.account === job.account)
+            return Response.json({ code: 'sync_queued', initial: status.result, count: status.count }, { headers });
+        } catch {
+          // The link is committed. The scheduler can recover without a second confirmation.
+        }
+        return reply('sync_queued');
+      }
+      const result = input.passport
+        ? await rpc('pluggy_link_passport', { ...args, p_passport: input.passport, p_url: null })
+        : await rpc('pluggy_link', args);
       return reply(result, result === 'linked_ok' ? 200 : 409);
     }
     const reconcile = input.action === 'reconcile';
@@ -260,10 +304,18 @@ export async function check(req: Request, env: Env, send = fetch) {
       }
       const link = await runStatement('lookup');
       if (!link.hash) return reply(link.code || 'binding', 409);
+      const links: {account: string; sync?: string}[] = await rpc('pluggy_sources', { p_owner: owner, p_item: hash });
+      if (links.some(l => l.account === input.account && l.sync === 'waiting'))
+        return reply('initial_running',409);
       external = link.hash;
+      if (link.source && !ctx.sources.some(s => s.source === link.source)) await includePassport(ctx);
       source = ctx.sources.find(s => s.source === (link.source ?? hash));
     }
     if (input.action && input.action !== 'accounts' && !statement) return reply('invalid', 400);
+    if (!statement && !source) {
+      await includePassport(ctx);
+      source = ctx.sources.find(s => s.institution === input.institution);
+    }
     if (!source) return reply('source_missing', 409);
     if ((await rpc('pluggy_claim', { p_owner: owner })) !== true) return reply('wait', 429);
 
@@ -420,6 +472,7 @@ async function webhook(req: Request, env: Env, send: typeof fetch) {
   const event = JSON.parse(new TextDecoder().decode(raw));
   if (event.event === 'meubolso/test') return reply('test_verified', 202);
   const ctx = await context(env, send);
+  if (!ctx.sources.some(s => s.item === event.itemId)) await includePassport(ctx);
   const source = ctx.sources.find(s => s.item === event.itemId);
   if (source && typeof event.eventId === 'string' && event.eventId &&
       ['item/updated', 'item/error', 'item/deleted', 'transactions/created',
@@ -433,7 +486,7 @@ async function webhook(req: Request, env: Env, send: typeof fetch) {
   return reply('accepted', 202);
 }
 
-async function runJob(ctx: Context, ticket: string) {
+async function runJob(ctx: Context, ticket: string, fromPreview = false) {
   const { rpc, auto, owner, hash } = ctx;
   const claim = await auto('claim', { ticket });
   if (claim.code !== 'claimed') return reply('denied', 401);
@@ -446,9 +499,11 @@ async function runJob(ctx: Context, ticket: string) {
       p_owner: owner, p_item: hash, p_account: claim.account, p_revision: claim.revision,
       p_mode: 'lookup', p_packet: null, p_choices: null,
     });
+    if (link.source && !ctx.sources.some(s => s.source === link.source)) await includePassport(ctx);
     const source = ctx.sources.find(s => s.source === (link.source ?? hash));
     if (!source) return await fail('connection');
-    if (!link.hash || await rpc('pluggy_claim', { p_owner: owner }) !== true) return await fail('retry');
+    // Only the one-use continuation of a rate-limited preview shares that preview's claim.
+    if (!link.hash || (!fromPreview && await rpc('pluggy_claim', { p_owner: owner }) !== true)) return await fail('retry');
     const result = await readProvider(ctx, source, false, link.hash, report => {
       const rows = report.rows.map(row => {
         const { suggestions, own, generic } = bankSignals(row);

@@ -1,5 +1,4 @@
-import { Alerts } from '../alerts';
-import { BankAlerts } from '../pluggy-alerts';
+import { NotificationCenter } from '../notification-center';
 import { Insights } from '../scenarios';
 import { useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
@@ -9,8 +8,6 @@ import { useTheme } from '../theme';
 import { Brand, Icon, Action } from '../ui';
 import { Page, Card, List, LinkText, Bar, goStatement } from '../shared';
 import {
-  threshold,
-  consumption,
   budgetPercent,
   current,
   monthName,
@@ -75,25 +72,9 @@ export default function Home() {
   const top = limits[0];
   return (
     <Page allowRefresh>
-      {!hidden &&
-        limits
-          .filter((b) => threshold(b.used, b.limit))
-          .map((b) => (
-            <Pressable
-              key={b.category}
-              onPress={() => router.push('/planejamento')}
-            >
-              <Text
-                style={[
-                  s.label,
-                  { color: b.used >= b.limit ? color.expense : color.warning },
-                ]}
-              >
-                {consumption(b.category, b.used, b.limit, amount)}
-              </Text>
-            </Pressable>
-          ))}
-      <Brand badge={privateMode ? 'Pessoal' : 'Demonstração'} />
+      <Brand badge={privateMode ? 'Pessoal' : 'Demonstração'}>
+        <NotificationCenter key={owner} />
+      </Brand>
       <View style={[s.card, { padding: 18, gap: 12 }]}>
         <Ribbon />
         <View style={s.row}>
@@ -144,7 +125,6 @@ export default function Home() {
         label="Adicionar lançamento"
         press={() => router.push('/despesa')}
       />
-      {privateMode && !hidden && <BankAlerts key={owner} summary />}
       {!hidden && <Insights />}
       {top && (
         <Pressable
@@ -180,7 +160,6 @@ export default function Home() {
         <LinkText label="Ver extrato" press={() => goStatement(month)} />
       </View>
       <List rows={rows.slice(0, 3)} />
-      <Alerts />
       {privateMode ? (
         <View style={s.spread}>
           <LinkText

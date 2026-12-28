@@ -24,8 +24,8 @@ export function needsAlertPreview(
   return android && expoGo && (version === '58.0.7' || (!version && api === 28));
 }
 
-export function preserveLocalAlerts(reason: ExitReason, remote: boolean) {
-  return reason === 'inactivity' && !remote;
+export function preserveAlerts(reason: ExitReason) {
+  return reason === 'inactivity';
 }
 
 export function belongsToOtherAccount(
@@ -35,7 +35,7 @@ export function belongsToOtherAccount(
   return (
     typeof data?.owner === 'string' &&
     data.owner !== owner &&
-    ['bill', 'due', 'close', 'week', 'bank'].includes(String(data.kind))
+    ['bill', 'due', 'close', 'week', 'bank', 'center', 'test'].includes(String(data.kind))
   );
 }
 

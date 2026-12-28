@@ -561,6 +561,22 @@ test('PostgreSQL: isolamento por titular, referências, atomicidade e conflitos'
     await db.exec(await readFile('supabase/migrations/20261225063430_pluggy_instituicoes.sql', 'utf8'));
     await db.exec(await readFile('supabase/migrations/20261225102839_pluggy_avisos.sql', 'utf8'));
     await db.exec(await readFile('supabase/migrations/20261225103307_pluggy_revisao_avisos.sql', 'utf8'));
+    await db.exec(`create schema cron;
+      create table cron.job(jobid bigint,jobname text,schedule text);
+      insert into cron.job values(1,'meubolso-pluggy','*/5 * * * *');
+      create function cron.alter_job(bigint,schedule text) returns void language sql as
+        $$update cron.job set schedule=$2 where jobid=$1$$;`);
+    await db.exec(await readFile('supabase/migrations/20261227191232_pluggy_importacao_automatica.sql', 'utf8'));
+    await db.exec(await readFile('supabase/migrations/20261227192929_pluggy_primeira_importacao.sql', 'utf8'));
+    await db.exec(`create schema vault;
+      create table vault.secrets(id uuid default gen_random_uuid(),secret text);
+      create view vault.decrypted_secrets as select id,secret as decrypted_secret from vault.secrets;
+      create function vault.create_secret(text) returns uuid language sql as
+        $$insert into vault.secrets(secret) values($1) returning id$$;`);
+    await db.exec(await readFile('supabase/migrations/20261227202814_pluggy_passport.sql', 'utf8'));
+    await db.exec(await readFile('supabase/migrations/20261227224026_pluggy_conectar_importar.sql', 'utf8'));
+    await db.exec(await readFile('supabase/migrations/20261227225343_pluggy_reconectar_importar.sql', 'utf8'));
+    assert.equal((await db.query('select schedule from cron.job')).rows[0].schedule,'* * * * *');
     const notices=async(ids=[])=> (await db.query('select public.financas_bank_notices($1) as data',[ids])).rows[0].data;
     const asUser=async id=>db.exec(`set role authenticated;set request.jwt.claim.sub='${id}'`);
     const subscribe=async enabled=>db.query("select public.financas_alert_settings('android','ExpoPushToken[test]','[]',$1)",[enabled]);
@@ -574,14 +590,95 @@ test('PostgreSQL: isolamento por titular, referências, atomicidade e conflitos'
     assert.equal((await auto('status',config)).enabled,true);
     const secondHash='f'.repeat(64);
     const acctHash='8'.repeat(64);
+    await db.exec('savepoint passport');
+    const passport='00000000-0000-4000-8000-000000000019';
+    const institution='Santander';
+    const offer=(await db.query(`select public.pluggy_preview($1,jsonb_build_array(jsonb_build_object(
+      'source',encode(sha256(convert_to($2,'UTF8')),'hex'),'institution',$3::text,'hash',$4::text,'cents',30000))) as rows`,
+      [a,passport,institution,acctHash])).rows[0].rows[0];
+    const linkPassport=async id=>(await db.query('select public.pluggy_link_passport($1,$2,$3,$4,$5,$6,$7,$8,$9) as result',
+      [a,'a'.repeat(64),offer.token,30000,rev+2,null,institution,config.url,id])).rows[0].result;
+    const registered=async()=> (await db.query('select public.pluggy_passport_items($1,$2) as items',[a,'a'.repeat(64)])).rows[0].items;
+    const connect=async()=> (await db.query('select public.pluggy_connect($1,$2,$3,$4,$5,$6,$7,$8,$9) as job',
+      [a,'a'.repeat(64),offer.token,30000,rev+2,null,institution,config.url,passport])).rows[0].job;
+    await db.exec('savepoint instant; set role authenticated');
+    await assert.rejects(connect(),{code:'42501'});
+    await db.exec('rollback to instant');
+    const firstJob=await connect();
+    assert.equal(firstJob.code,'sync_queued');
+    assert.equal((await connect()).code,'expired');
+    const syncResult=async()=> (await sources()).find(s=>s.account===firstJob.account).sync;
+    assert.equal(await syncResult(),'waiting');
+    const claimed=await auto('claim',{ticket:firstJob.ticket});
+    assert.equal(claimed.account,firstJob.account);
+    await db.exec('reset role; delete from pluggy.statement_checks; set role service_role');
+    const immediate={ticket:firstJob.ticket,revision:claimed.revision,report:{...input,hash:acctHash,balance:30000}};
+    assert.equal((await auto('finish',immediate)).count,2);
+    assert.equal((await auto('finish',immediate)).code,'denied');
+    assert.equal(await syncResult(),'imported');
+    await asUser(a);
+    assert.equal((await notices())[0].kind,'imported');
+    await db.exec('rollback to instant');
+    assert.equal(await linkPassport(a),'expired');
+    assert.deepEqual(await registered(),[]);
+    assert.equal(await linkPassport(passport),'sync_queued');
+    assert.deepEqual(await registered(),[{institution,item:passport}]);
+    const accountId=(await sources()).find(s=>s.institution===institution).account;
+    assert.equal((await auto('disconnect',{account:accountId,revision:rev+3,mode:'keep',count:0})).code,'disconnected');
+    assert.deepEqual(await registered(),[]);
+    await db.exec('reset role');
+    assert.equal((await db.query('select * from vault.secrets')).rows.length,0);
+    await db.exec('rollback to passport');
     const offered=(await db.query('select public.pluggy_preview($1,$2) as rows',
       [a,JSON.stringify([{institution:'Nubank',source:secondHash,hash:acctHash,cents:30000}])])).rows[0].rows[0];
+    const autoLink=async(cents=30000)=> (await db.query('select public.pluggy_link_auto($1,$2,$3,$4,$5,$6,$7,$8) as result',
+      [a,'a'.repeat(64),offered.token,cents,rev+2,null,'Conta Nu',config.url])).rows[0].result;
+    await db.exec('savepoint auto_link; set role authenticated');
+    await assert.rejects(autoLink(),{code:'42501'});
+    await db.exec('rollback to auto_link');
+    assert.equal(await autoLink(29999),'expired');
+    assert.equal(await autoLink(),'sync_queued');
+    assert.equal(await autoLink(),'expired');
+    const initialSync={...config,account:(await sources()).find(s=>s.institution==='Nubank').account};
+    assert.equal((await auto('status',initialSync)).enabled,true);
+    assert.equal((await auto('pause',initialSync)).enabled,false);
+    assert.equal((await auto('enable',initialSync)).enabled,true);
+    await db.exec('reset role; delete from pluggy.statement_checks; set role service_role');
+    const initialJob=async report=>{
+      await db.exec('reset role');
+      const {ticket}=(await db.query('update pluggy.automation set ticket=gen_random_uuid(),dispatched=now(),claimed=false where account=$1 returning ticket',[initialSync.account])).rows[0];
+      await db.exec('set role service_role');
+      const {revision}=await auto('claim',{ticket});
+      return auto('finish',{ticket,revision,report});
+    };
+    const firstStatement={...input,hash:acctHash,balance:30000};
+    await db.exec('savepoint manual_before_import; reset role');
+    await db.query(`insert into financas.entries(owner,id,title,cents,kind,category,account,booked)
+      values($1,'manual-before-import','Manual',10,'Receita','Outros',$2,'2026-12-05')`,[a,initialSync.account]);
+    assert.equal((await initialJob(firstStatement)).code,'review');
+    await db.exec('reset role');
+    assert.equal(Number((await db.query('select opening from financas.accounts where owner=$1 and id=$2',
+      [a,initialSync.account])).rows[0].opening),30000);
+    await db.exec('rollback to manual_before_import');
+    await db.exec('savepoint no_movements');
+    assert.equal((await initialJob({...firstStatement,rows:[]})).code,'current');
+    assert.equal((await initialJob({...firstStatement,balance:30500})).count,2);
+    await db.exec('rollback to no_movements');
+    assert.equal((await initialJob(firstStatement)).count,2);
+    assert.equal((await initialJob(firstStatement)).code,'current');
+    await db.exec('reset role');
+    const initialAccount=(await db.query('select opening,seed_balance from financas.accounts f join pluggy.automation j on f.id=j.account and f.owner=j.owner where f.owner=$1 and f.id=$2',[a,initialSync.account])).rows[0];
+    assert.equal(Number(initialAccount.opening),29500);
+    assert.equal(initialAccount.seed_balance,null);
+    await db.exec('rollback to auto_link');
     const created=(await db.query('select public.pluggy_link($1,$2,$3,$4,$5,$6,$7) as result',
       [a,'a'.repeat(64),offered.token,30000,rev+2,null,'Conta Nu'])).rows[0].result;
     assert.equal(created,'linked_ok');
     const nu=(await sources()).find(s=>s.institution==='Nubank');
     assert.equal(nu.source,secondHash);
     const nuConfig={...config,account:nu.account};
+    assert.equal((await auto('enable',nuConfig)).code,'ineligible');
+    assert.equal((await auto('status',nuConfig)).enabled,false);
     const nuStatement=async(mode,report,decisions)=> (await db.query(
       'select public.pluggy_statement($1,$2,$3,$4,$5,$6,$7) as result',
       [a,'a'.repeat(64),nu.account,rev+3,mode,report,decisions])).rows[0].result;
@@ -605,6 +702,11 @@ test('PostgreSQL: isolamento por titular, referências, atomicidade e conflitos'
     await db.exec(`reset role; create schema net;
       create function net.http_post(url text,headers jsonb,body jsonb,timeout_milliseconds int)
       returns bigint language sql as $$select 1::bigint$$;
+      update pluggy.checks set attempted_at=now();
+      select pluggy.dispatch();`);
+    assert.equal((await db.query('select count(*)::int n from pluggy.automation where ticket is not null')).rows[0].n,0);
+    await db.exec(`update pluggy.checks set attempted_at=now()-interval '2 minutes';
+      select pluggy.dispatch();
       select pluggy.dispatch();`);
     const dispatched=(await db.query('select account,ticket from pluggy.automation where ticket is not null')).rows;
     assert.equal(dispatched.length,1);
@@ -709,7 +811,23 @@ test('PostgreSQL: isolamento por titular, referências, atomicidade e conflitos'
     assert.equal((await ruleEntry()).title,'Café editado');
     assert.equal((await ruleEntry()).category,'Alimentação');
     await db.exec('rollback to personalize');
-    assert.equal((await checkJob({...freshBatch,rows:[...all.rows,{...extra,day:'2026-12-01'}]})).code,'review');
+    await db.exec('savepoint own_transfers');
+    const own={key:'9'.repeat(64),title:'Pix mesma titularidade',day:'2026-12-05',cents:55,own:true};
+    const posted={...freshBatch,balance:-1200,rows:[...all.rows,{...extra,day:'2026-12-01'},own]};
+    assert.equal((await checkJob({...posted,balance:-1201})).code,'review');
+    await db.exec('savepoint manual_overlap; reset role');
+    await db.query(`insert into financas.entries(owner,id,title,cents,kind,category,account,booked)
+      values($1,'manual-pix','Pix',55,'Receita','Outros',$2,'2026-12-05')`,[a,fresh]);
+    assert.equal((await checkJob({...posted,balance:-1145})).code,'review');
+    await db.exec('reset role');
+    assert.equal((await db.query('select review_reason from pluggy.automation')).rows[0].review_reason,'duplicate');
+    await db.exec('rollback to manual_overlap');
+    assert.equal((await checkJob(posted)).count,2);
+    assert.equal((await checkJob(posted)).code,'current');
+    await db.exec('reset role');
+    const credit=await db.query("select category from financas.entries where owner=$1 and account=$2 and cents=55",[a,fresh]);
+    assert.deepEqual(credit.rows,[{category:'Transferências recebidas'}]);
+    await db.exec('rollback to own_transfers');
     const interrupted=await startJob();
     assert.equal((await auto('pause')).enabled,false);
     assert.equal((await auto('finish',{...interrupted,report:freshBatch})).code,'denied');
@@ -775,6 +893,18 @@ test('PostgreSQL: isolamento por titular, referências, atomicidade e conflitos'
     assert.equal((await auto('enable',config)).code,'ineligible');
     assert.equal((await run('lookup',{}, {},rev+4)).code,'binding');
     const restore={account:fresh,revision:rev+4,cents:-255};
+    await db.exec('savepoint restore_now');
+    const reconnectNow=async token=>(await db.query('select public.pluggy_connect($1,$2,$3,$4,$5,$6,$7,$8,$9) as data',
+      [a,'a'.repeat(64),token,-255,rev+4,fresh,null,config.url,null])).rows[0].data;
+    assert.equal((await reconnectNow((await preview(a,'c')).token)).code,'linked');
+    const restored=await reconnectNow((await preview(a,'d')).token);
+    assert.equal(restored.code,'sync_queued');
+    const resumed=await auto('claim',{ticket:restored.ticket});
+    assert.equal((await auto('finish',{ticket:restored.ticket,revision:resumed.revision,report:freshBatch})).code,'current');
+    assert.equal((await auto('status',config)).enabled,true);
+    await db.exec('reset role');
+    assert.equal((await db.query("select count(*)::int n from financas.entries where account=$1 and id like 'of:%'",[fresh])).rows[0].n,197);
+    await db.exec('rollback to restore_now');
     assert.equal((await auto('reconnect',{...restore,token:(await preview(a,'c')).token})).code,'expired');
     assert.equal((await auto('reconnect',{...restore,token:(await preview(a,'d')).token})).code,'linked_ok');
     assert.equal((await auto('status')).enabled,false);
@@ -790,6 +920,33 @@ test('PostgreSQL: isolamento por titular, referências, atomicidade e conflitos'
     const detached=(await db.query('select synced,opening from financas.accounts where owner=$1 and id=$2',[a,fresh])).rows[0];
     assert.equal(detached.synced,false);
     assert.equal(Number(detached.opening),-1255);
+    await db.exec(`reset role; create schema if not exists net;
+      create or replace function net.http_post(url text,headers jsonb,body jsonb,timeout_milliseconds int)
+      returns bigint language sql as $$select 1::bigint$$;
+      create function cron.schedule(text,text,text) returns bigint language sql as $$select 1::bigint$$;`);
+    await db.exec(await readFile('supabase/migrations/20261228001255_push_android.sql', 'utf8'));
+    await db.exec(await readFile('supabase/migrations/20261228002532_push_recibos.sql', 'utf8'));
+    await db.exec(`savepoint push_test; set role authenticated; set request.jwt.claim.sub='${a}';
+      select public.financas_alert_settings('phone','ExpoPushToken[test]','[]',true);
+      select public.financas_push_test('phone');
+      select public.financas_alert_settings('phone','ExpoPushToken[test]','[]',true);`);
+    assert.equal((await db.query("select count(*)::int n from financas.alerts where kind='test'")).rows[0].n,1);
+    await db.exec("reset role; update financas.alerts set at_time=now(); select financas.wake_push();");
+    const wake=(await db.query("select ticket from financas.push_wake")).rows[0];
+    await db.exec('set role service_role');
+    const claimPush=async()=> (await db.query('select public.financas_push_claim($1) ok',[wake.ticket])).rows[0].ok;
+    assert.equal(await claimPush(),true);
+    assert.equal(await claimPush(),false);
+    const receipts=async(op,items=[])=> (await db.query('select public.financas_push_receipts($1,$2) as data',
+      [op,JSON.stringify(items)])).rows[0].data;
+    await receipts('store',[{id:'ticket',token:'ExpoPushToken[test]'}]);
+    assert.deepEqual(await receipts('pending'),[]);
+    await db.exec("reset role; update financas.push_receipts set next_check=now(); set role service_role");
+    assert.deepEqual(await receipts('pending'),['ticket']);
+    await receipts('finish',[{id:'ticket',status:'DeviceNotRegistered'}]);
+    await db.exec('reset role');
+    assert.equal((await db.query("select count(*)::int n from financas.bank_devices where device='phone'")).rows[0].n,0);
+    await db.exec('rollback to push_test; set role service_role');
     await db.exec('rollback to automation');
     await db.exec('rollback');
     await db.exec('set role authenticated');

@@ -33,7 +33,7 @@ export function PluggyDisconnect({ account, busy, blocked, cancel, submit, messa
       <Text style={s.title}>Desvincular {account.name}</Text>
       <Text style={s.body}>Saldo atual · {amount(balance(account, entries))}</Text>
       <Text style={s.muted}>
-        A conta passará a ser manual. A sincronização e seu histórico de tentativas serão removidos.
+        A conta passará a ser manual e a sincronização será interrompida.
         A conta, o saldo atual e os lançamentos manuais serão mantidos. Desvincular não revoga o acesso na Pluggy.
       </Text>
       {changed ? <Text style={s.body}>Os dados mudaram. Volte e confira os valores novamente.</Text> : !mode ? (
@@ -61,7 +61,7 @@ export function PluggyDisconnect({ account, busy, blocked, cancel, submit, messa
           ) : (
             <Text style={s.body}>
               O histórico importado e as referências que evitam duplicidades serão mantidos.
-              Para reconectar, consulte os saldos e selecione a mesma conta.
+              Para reconectar e reativar a sincronização, consulte os saldos e selecione a mesma conta.
             </Text>
           )}
           <View style={{ opacity: disabled ? 0.5 : 1 }}>

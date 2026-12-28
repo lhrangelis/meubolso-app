@@ -6,6 +6,8 @@ import * as Local from 'expo-local-authentication';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim();
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim();
+export const authUrl = url?.replace(/\/$/, '') + '/auth/v1';
+export const authHeaders = { apikey: key ?? '', 'Content-Type': 'application/json' };
 // A inicialização do SDK pode consumir o fragmento antes da montagem da tela.
 export const recoveryLink =
   Platform.OS === 'web' &&
