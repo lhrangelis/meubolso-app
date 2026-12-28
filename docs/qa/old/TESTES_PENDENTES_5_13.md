@@ -1,12 +1,12 @@
 # MeuBolso · Testes manuais pendentes após a fase 5.13
 
-> Registro histórico. Para executar os testes na versão atual, use o [checklist consolidado](TESTES_PENDENTES.md). Os passos de ativação, os menus e a frequência da fila mudaram.
+> Registro histórico. Para executar os testes na versão atual, use o [checklist consolidado](../TESTES_PENDENTES.md). Os passos de ativação, os menus e a frequência da fila mudaram.
 
 Referência da análise em 25/12/2026 · branch `open-finance` · commit `1f8939b`. As caixas indicam cenários sem aceite humano registrado nesta versão. Alguns são retestes de fluxos alterados. Marque apenas após conferir o resultado. Se faltar um pré-requisito, registre **Bloqueado**.
 
 **Por onde começar** — Faça OF01 e OF02 antes de qualquer importação. Se decidir incorporar o histórico do Nubank, avance para OF03 e OF04. Enquanto aguarda a próxima movimentação, faça G01 a G04 e OF05 a OF07. Para observar a automação, siga OF09 antes de abrir outra prévia.
 
-**Já confirmado** — O [aceite Android da fase 5.1](../../CHANGELOG.md#fase-51) encerrou a rodada anterior. O [QA 04](QA_REPORT_04.md) já cobriu, entre outros, arquivos, cartões, compartilhamento e conflitos simulados. O titular validou o saldo e a primeira importação de movimentos do Mercado Pago, a melhoria das categorias, a repetição sem duplicatas e depois a importação manual do Pix. Também confirmou o ciclo sem novidades, o teste da assinatura, a gestão da conexão em geral, a tela sem sugestões e a central vazia. Os 91 testes automatizados passaram no commit de referência.
+**Já confirmado** — O [aceite Android da fase 5.1](../../../CHANGELOG.md#fase-51) encerrou a rodada anterior. O [QA 04](QA_REPORT_04.md) já cobriu, entre outros, arquivos, cartões, compartilhamento e conflitos simulados. O titular validou o saldo e a primeira importação de movimentos do Mercado Pago, a melhoria das categorias, a repetição sem duplicatas e depois a importação manual do Pix. Também confirmou o ciclo sem novidades, o teste da assinatura, a gestão da conexão em geral, a tela sem sugestões e a central vazia. Os 91 testes automatizados passaram no commit de referência.
 
 **Preparação** — Use a versão atualizada nos dois dispositivos. O APK antigo da fase 5.1 não cobre Open Finance. Para testes gerais, use demonstração ou usuário de QA com dados fictícios. Para os bancos pessoais, confira a fila vazia e registre os saldos privadamente. Não altere o saldo inicial para forçar uma comparação. Não faça outro Pix para testar.
 
@@ -57,7 +57,7 @@ Ambas as centrais estavam sem avisos. Um evento gerado ao atualizar o painel man
 - [ ] **OF10 · Resultado financeiro.** Após a execução, atualize os dados. Para compra elegível, espere importação automática única, saldo conciliado e categoria correta. Em outro caso, como possível duplicata ou transferência, espere revisão sem gravação parcial. Confira **Para conferir** antes de confirmar. Repita a consulta e confirme ausência de duplicatas. Registre cada caminho separadamente.
 - [ ] **OF11 · Central com conteúdo.** Após OF03 ou OF10, confira o contador no Início, conta, horário, tipo e quantidade em **Contas → Avisos do Open Finance**. Marque um como lido, reabra e confirme persistência. Com vários, marque todos. O contador deve sumir e o saldo permanecer igual. Verifique que consultas sem novidades não geram aviso e que uma nova revisão legítima após leitura e novo evento pode voltar a avisar.
 
-**Como localizar um atraso em OF09** — Se o Meu Pluggy ainda estiver desatualizado, registre a coleta como pendente. Se já atualizou, confira evento e entrega antes de investigar a agenda. Um processamento periódico pode ocorrer sem webhook. O servidor procura tarefas a cada cinco minutos, processa no máximo uma conta por titular por ciclo e normalmente reagenda para seis horas. Uma prévia recente ou atualização em andamento pode adiar a tentativa por 15 minutos. A tela aberta exige atualização dos dados. Consulte o [guia operacional](../pluggy-supabase.md).
+**Como localizar um atraso em OF09** — Se o Meu Pluggy ainda estiver desatualizado, registre a coleta como pendente. Se já atualizou, confira evento e entrega antes de investigar a agenda. Um processamento periódico pode ocorrer sem webhook. O servidor procura tarefas a cada cinco minutos, processa no máximo uma conta por titular por ciclo e normalmente reagenda para seis horas. Uma prévia recente ou atualização em andamento pode adiar a tentativa por 15 minutos. A tela aberta exige atualização dos dados. Consulte o [guia operacional](../../pluggy-supabase.md).
 
 ### Ambiente isolado ou condição externa
 
@@ -71,4 +71,4 @@ Ambas as centrais estavam sem avisos. Um evento gerado ao atualizar o painel man
 | --- | --- | --- | --- | --- |
 | | | Aprovado / Falhou / Bloqueado / Parcial | | |
 
-Registre cada banco separadamente. Em OF09, use horários de Brasília e indique se a coleta foi espontânea ou manual. Evite anexar extratos, dados de acesso, identificadores, payloads e capturas com valores reais. Consulte também os [testes anteriores](../testes.md) e o [guia de QA Android](../checklist-android.md).
+Registre cada banco separadamente. Em OF09, use horários de Brasília e indique se a coleta foi espontânea ou manual. Evite anexar extratos, dados de acesso, identificadores, payloads e capturas com valores reais. Consulte também os [testes anteriores](../../testes.md) e o [guia de QA Android](../../checklist-android.md).

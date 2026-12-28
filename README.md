@@ -7,12 +7,12 @@ Aplicativo de finanças pessoais para acompanhar o saldo das contas, planejar ga
 [Histórico de versões](CHANGELOG.md) · [Tags no GitHub](https://github.com/lhrangelis/meubolso-app/tags) · [Comparar com a Fase 5.1](https://github.com/lhrangelis/meubolso-app/compare/0e7267859ea5dfa27d138e541327b1f6a9eb7733...41d15298cb41b11a01764096a8bd833f0d0ab319)
 
 <p align="center">
-  <img src="docs/telas/fase-5.1/Inicio.png" width="31%" alt="Início com saldo, gasto diário e orçamento de Alimentação" />
-  <img src="docs/telas/fase-5.1/Graficos.png" width="31%" alt="Receitas e despesas de seis meses e gastos por categoria no modo escuro" />
-  <img src="docs/telas/fase-5.1/Planejamento.png" width="31%" alt="Orçamento de dezembro e limites por categoria" />
+  <img src="docs/telas/open-finance/Inicio.png" width="31%" alt="Início com saldo, gasto diário e orçamento de Alimentação" />
+  <img src="docs/telas/open-finance/Graficos.png" width="31%" alt="Receitas e despesas de seis meses e gastos por categoria no modo escuro" />
+  <img src="docs/telas/open-finance/Planejamento.png" width="31%" alt="Orçamento de dezembro e limites por categoria" />
 </p>
 
-*Início, gráficos do Dashboard e planejamento mensal. Capturas da Fase 5.1 na demonstração web em formato de celular (390 × 844), com dados fictícios.*
+*Início, gráficos do Dashboard e planejamento mensal. Capturas da demonstração web em formato de celular (412 × 892), com dados fictícios.*
 
 ## Experimentar sem cadastro
 
@@ -53,12 +53,12 @@ Toque no sino do Início. Abra **Preferências**, desative **Nova despesa** e vo
 | Notificações | Filtrar avisos bancários, marcar como lidos e escolher alertas de Pix, despesas, saldo, orçamento, metas, resumo mensal e aumentos recorrentes. |
 
 <p align="center">
-  <img src="docs/telas/fase-5.1/Adicionar.png" width="31%" alt="Lançamento com categorias, tags e centros de custo" />
-  <img src="docs/telas/fase-5.1/Arquivos.png" width="31%" alt="Extrato com opções de exportar a seleção e importar CSV ou OFX" />
-  <img src="docs/telas/fase-5.1/Analises.png" width="31%" alt="Análises por período com relatório anual e opção de PDF" />
+  <img src="docs/telas/open-finance/Adicionar.png" width="31%" alt="Lançamento com categorias, tags e centros de custo" />
+  <img src="docs/telas/open-finance/Arquivos.png" width="31%" alt="Extrato com opções de exportar a seleção e importar CSV ou OFX" />
+  <img src="docs/telas/open-finance/Analises.png" width="31%" alt="Análises por período com relatório anual e opção de PDF" />
 </p>
 
-*Fase 5.1. Da esquerda para a direita, cadastro de lançamento, importação e exportação no Extrato e relatórios do Dashboard.*
+*Da esquerda para a direita, cadastro de lançamento, importação e exportação no Extrato e relatórios do Dashboard.*
 
 ## Conta pessoal e sincronização
 
@@ -66,6 +66,15 @@ Toque no sino do Início. Abra **Preferências**, desative **Nova despesa** e vo
 - **Saldo inicial.** Informe o saldo no início da data de referência, antes da primeira movimentação do dia. O valor pode ser negativo.
 - **Uso offline.** O primeiro acesso requer conexão. Depois, alterações de lançamentos podem aguardar envio na fila local. Confira a sincronização antes de limpar os dados do aplicativo. Cadastros e pagamentos de faturas exigem conexão.
 - **Espaços compartilhados.** Cada pessoa escolhe quais saldos, limites de cartão ou tetos de categoria compartilhar para consulta. O histórico de movimentações permanece privado.
+
+<p align="center">
+  <img src="docs/telas/open-finance/Acesso.png" width="31%" alt="Entrada por e-mail ou Google e acesso à demonstração" />
+  <img src="docs/telas/open-finance/Bancos.png" width="31%" alt="Seleção da instituição no cadastro de conta" />
+  <img src="docs/telas/open-finance/Avisos.png" width="31%" alt="Central de notificações com filtro de Open Finance" />
+</p>
+
+*Acesso, escolha do banco e central de notificações. A escolha do logotipo identifica a conta no app. A autorização de acesso ao extrato é feita pelo Passport.*
+
 ### Como funciona a integração bancária
 
 Na prévia de desenvolvimento, o titular configurado abre **Contas → Open Finance → Adicionar instituição**. O link ou QR Code leva ao Passport para autorizar a instituição. Ao confirmar **Vincular e sincronizar**, o MeuBolso consulta até 90 dias de movimentos efetivados e ativa a agenda daquela conta.

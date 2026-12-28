@@ -1,6 +1,6 @@
 # MeuBolso · Pendências de validação no Android
 
-Base do levantamento — [QA 04](QA_REPORT_04.md), commit `4cb2c5e`, [roteiro Android](../checklist-android.md). Na rodada original, dos 53 cenários, 43 passaram, 1 falhou, 5 ficaram bloqueados e 4 aguardam observação. **Manter a liberação suspensa.** A03, única falha confirmada na rodada, passou em 5 de 5 repetições com a correção em desenvolvimento. Falta confirmar no APK qa atualizado.
+Base do levantamento — [QA 04](QA_REPORT_04.md), commit `4cb2c5e`, [roteiro Android](../../checklist-android.md). Na rodada original, dos 53 cenários, 43 passaram, 1 falhou, 5 ficaram bloqueados e 4 aguardam observação. **Manter a liberação suspensa.** A03, única falha confirmada na rodada, passou em 5 de 5 repetições com a correção em desenvolvimento. Falta confirmar no APK qa atualizado.
 
 ## 1. Começar pelo BlueStacks atual (Android 9)
 
@@ -16,7 +16,7 @@ Usar o APK de desenvolvimento para diagnóstico e o APK qa com o código embarca
 
 ### Reteste de A03 · 24/12/2026 · São Paulo (UTC−3)
 
-BlueStacks Android 9, sem biometria, APK development `ec789565` e código local corrigido via Metro 8082 sobre `4cb2c5e`. Em cada execução, o titular B tinha apenas o aviso semanal ativo. Home exigiu novo login e preservou os 12 alarmes. Após entrar novamente, um toque em Início marcou a última renovação do [temporizador](../../src/backend/inactivity.ts). A tela permaneceu em primeiro plano, sem novos gestos.
+BlueStacks Android 9, sem biometria, APK development `ec789565` e código local corrigido via Metro 8082 sobre `4cb2c5e`. Em cada execução, o titular B tinha apenas o aviso semanal ativo. Home exigiu novo login e preservou os 12 alarmes. Após entrar novamente, um toque em Início marcou a última renovação do [temporizador](../../../src/backend/inactivity.ts). A tela permaneceu em primeiro plano, sem novos gestos.
 
 | Condição durante a espera | Início | Último toque | Disparo | Fim do temporizador | Login |
 |---|---|---|---|---|---|
@@ -26,7 +26,7 @@ BlueStacks Android 9, sem biometria, APK development `ec789565` e código local 
 | Depurador e exclusão pela Web | 14:34:04.267 | 14:34:10.499 | 14:39:10.503 | 14:39:10.504 | 14:39:10.578 |
 | Depurador, consulta e exclusão pela Web | 14:40:15.433 | 14:40:21.684 | 14:45:21.686 | 14:45:21.687 | 14:45:21.766 |
 
-**Resultado.** O Logcat registrou disparos entre 300,002 e 300,004 segundos após o último toque. Nas cinco execuções, as capturas aos 300 e 330 segundos mostraram a [tela de acesso](../../src/backend/access.tsx#L425) sem saldo. O ADB contou 12 alarmes aos 301 e 330 segundos. As duas consultas retornaram 12 avisos. Nas duas últimas execuções, a segunda sessão excluiu uma despesa de teste de R$ 8 durante a espera. Ao final, novo login confirmou o saldo inicial e o extrato vazio. A saída manual zerou os alarmes.
+**Resultado.** O Logcat registrou disparos entre 300,002 e 300,004 segundos após o último toque. Nas cinco execuções, as capturas aos 300 e 330 segundos mostraram a [tela de acesso](../../../src/backend/access.tsx#L425) sem saldo. O ADB contou 12 alarmes aos 301 e 330 segundos. As duas consultas retornaram 12 avisos. Nas duas últimas execuções, a segunda sessão excluiu uma despesa de teste de R$ 8 durante a espera. Ao final, novo login confirmou o saldo inicial e o extrato vazio. A saída manual zerou os alarmes.
 
 **Limite do reteste.** A falha intermitente não se repetiu. A causa original permanece em aberto. O APK qa disponível (`bc436a99`) é anterior à correção e seu resultado original de 1/1 não valida o código novo. Confirmar a correção também em aparelho recente com biometria desativada.
 

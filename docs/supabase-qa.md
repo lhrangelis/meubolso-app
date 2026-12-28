@@ -6,13 +6,13 @@
 
 Use **D como titular principal e B como segundo titular**. A e C têm histórico de faturas quitadas e devem permanecer intactos. D foi criada no projeto de desenvolvimento com credenciais aleatórias protegidas por DPAPI. A autenticação nas duas contas e a leitura da conta pessoal de R$ 1.000 foram verificadas. Os testes de sincronização geram revisões e recibos técnicos mesmo quando o lançamento temporário é excluído. A revisão pode ser diferente de zero.
 
-O [roteiro da quarta rodada](qa/PROMPT_QA_04.md) prevalece sobre as instruções das rodadas anteriores. O provisionamento de D não alterou permissões, tabelas, configuração de confirmação, chaves nem migrações.
+O [roteiro da quarta rodada](qa/old/PROMPT_QA_04.md) prevalece sobre as instruções das rodadas anteriores. O provisionamento de D não alterou permissões, tabelas, configuração de confirmação, chaves nem migrações.
 
 ## Histórico da terceira rodada
 
 Em 23/12/2026, após QA 02, **C substitui A como titular principal**. Onde o checklist indicar A, use C no Android e na Web. Use B como segundo titular. C e B têm R$ 1.000 cada, zero lançamentos, zero cartões e nenhum espaço compartilhado na conferência final. O histórico de revisões e recibos técnicos não está zerado. A original tem R$ 720 e um cartão com três parcelas quitadas. Preserve-a e não a use como base limpa.
 
-A credencial C está em `%LOCALAPPDATA%\MeuBolso\QA\C.xml` no mesmo formato local. O provisionamento foi feito por SQL para a identidade sintética de desenvolvimento, com senha aleatória, hash bcrypt e confirmação administrativa. Não envie e-mail aos endereços de teste. Siga o [roteiro da terceira rodada](qa/PROMPT_QA_03.md).
+A credencial C está em `%LOCALAPPDATA%\MeuBolso\QA\C.xml` no mesmo formato local. O provisionamento foi feito por SQL para a identidade sintética de desenvolvimento, com senha aleatória, hash bcrypt e confirmação administrativa. Não envie e-mail aos endereços de teste. Siga o [roteiro da terceira rodada](qa/old/PROMPT_QA_03.md).
 
 ## Acesso no computador de desenvolvimento
 
@@ -44,4 +44,4 @@ O histórico remoto e os nomes em [migrations](../supabase/migrations) coincidem
 - Duas identidades sintéticas confirmadas foram provisionadas por SQL somente neste ambiente, em auth.users e auth.identities, com senhas aleatórias distintas e hashes bcrypt. Não há seed de autenticação nas migrações. A conta anterior não foi usada. Login por e-mail habilitado com confirmação obrigatória para cadastros comuns.
 - Teste real com a chave publicável e três sessões simultâneas. Uma gravação em A apareceu na segunda sessão A, ficou invisível para B, e a repetição do lote preservou a revisão. Revisão desatualizada e tentativa com outro titular foram recusadas. O espaço ficou privado antes do aceite, B viu apenas o recurso vinculado após aceitar e perdeu acesso após remoção. A leitura mensal funcionou. Espaço e lançamento temporários removidos. Revisões e recibos técnicos permanecem. Sessões de teste encerradas.
 - Advisors após a atualização identificaram índices ainda sem uso e proteção contra senhas vazadas desativada. Nenhum alerta de saúde. Revisar essa proteção no painel de Auth conforme o plano antes de produção.
-- A validação acima cobre API e banco. Repetir o [checklist Android](checklist-android.md) na interface, incluindo reconexão, bloqueio local e conflitos. A fila de alertas está disponível no banco. Envio push remoto N06 continua condicionado a EAS, credenciais e worker conforme [guia de alertas](evolucao-local.md). Não houve disparos.
+- A validação acima cobre API e banco. Repetir o [checklist Android](checklist-android.md) na interface, incluindo reconexão, bloqueio local e conflitos. A fila de alertas está disponível no banco. Não houve disparos nessa rodada. Para validar o envio remoto com o [APK 1.0.0 (4)](build-qa-android.md), siga os [testes de entrega](qa/TESTES_PENDENTES.md).

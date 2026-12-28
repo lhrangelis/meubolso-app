@@ -2,13 +2,13 @@
 
 [Voltar ao README](README.md)
 
-[Open Finance e notificações](#open-finance-e-notificações) · [Fase 5.1](#fase-51) · [Evolução das telas](#evolução-das-telas) · [Linha do tempo](#linha-do-tempo) · [Próximos marcos](#próximos-marcos-planejados)
+[Open Finance e notificações](#open-finance-e-notificações) · [Fases 5.2 a 5.13](#fases-52-a-513) · [Fase 5.1](#fase-51) · [Evolução das telas](#evolução-das-telas) · [Linha do tempo](#linha-do-tempo) · [Próximos marcos](#próximos-marcos-planejados)
 
 ## Evolução das telas
 
 Como mudou o registro de um almoço de **R$ 45,00**? Nas duas primeiras versões, o mesmo exemplo mostra o que mudou no formulário e no saldo. Na Fase 4.1, a demonstração já permite acompanhar o impacto dos gastos no orçamento e na projeção do mês.
 
-*Capturas da versão web em formato de celular (390 × 844), com dados fictícios. As telas de cada etapa foram capturadas na versão correspondente.*
+*Capturas da versão web em formato de celular (390 × 844 até a Fase 5.1 e 412 × 892 na etapa seguinte), com dados fictícios. As telas de cada etapa foram capturadas na versão correspondente.*
 
 ### [Primeira demonstração](https://github.com/lhrangelis/meubolso-app/tree/primeira-demo) · Valor e descrição
 
@@ -66,9 +66,21 @@ A aba **Análises** também ganhou um relatório anual e a opção de salvar o p
 
 [Comparar a primeira demonstração com a Fase 5.1](https://github.com/lhrangelis/meubolso-app/compare/564256f57524f5cc3263142912f310041e2f72bf...0e7267859ea5dfa27d138e541327b1f6a9eb7733)
 
+[Galeria completa da Fase 5.1](docs/telas/fase-5.1/)
+
+### Acesso e notificações
+
+<p align="center">
+  <img src="docs/telas/open-finance/Acesso.png" width="31%" alt="Entrada por e-mail ou Google e acesso à demonstração" />
+  <img src="docs/telas/open-finance/Avisos.png" width="31%" alt="Central de notificações com filtro de Open Finance" />
+  <img src="docs/telas/open-finance/Preferencias.png" width="31%" alt="Preferências de avisos e limite de saldo baixo" />
+</p>
+
+O sino do Início reúne os avisos financeiros e bancários. Em **Preferências**, o usuário escolhe quais alertas receber e define o limite de saldo baixo. Veja também o [seletor de bancos](README.md#conta-pessoal-e-sincronização).
+
 ## Linha do tempo
 
-Entre 21 e 24 de dezembro de 2026, o MeuBolso passou do registro de despesas em memória à simulação de compras, com contas pessoais e sincronização de lançamentos.
+Entre 21 e 27 de dezembro de 2026, o MeuBolso passou do registro de despesas em memória à simulação de compras, com contas pessoais, sincronização bancária e notificações.
 
 O número de versão em `app.json` e `package.json` permaneceu em `1.0.0` durante essas etapas. As [tags do GitHub](https://github.com/lhrangelis/meubolso-app/tags) identificam retrospectivamente os marcos de desenvolvimento. Cada etapa com link abre o código daquele momento. A última coluna mostra as mudanças de cada commit.
 
@@ -88,7 +100,7 @@ O número de versão em `app.json` e `package.json` permaneceu em `1.0.0` durant
 | Organização do QA | Roteiros, evidências locais e relatórios passaram a ter pastas próprias. | [`78c0161`](https://github.com/lhrangelis/meubolso-app/commit/78c0161761a17ce2a7a293512cb640b24574c39b) |
 | [Fase 5.1](https://github.com/lhrangelis/meubolso-app/tree/0e7267859ea5dfa27d138e541327b1f6a9eb7733) | Simulação, tags, lançamentos offline e espaços compartilhados, seguidos da correção do bloqueio por inatividade. | [`4cb2c5e`](https://github.com/lhrangelis/meubolso-app/commit/4cb2c5e0a69fb975ab66047d59e8e46feaffcb3d) · [`0e72678`](https://github.com/lhrangelis/meubolso-app/commit/0e7267859ea5dfa27d138e541327b1f6a9eb7733) |
 | Aceite no Android | Registro do reteste da Fase 5.1 com o APK de QA. | [`df0852b`](https://github.com/lhrangelis/meubolso-app/commit/df0852b10dd8253f9e56c365413ce94525d45c2e) |
-| Open Finance | Conexão pessoal, múltiplas instituições, regras bancárias, transferências e conciliação. | [`bbf5a18`](https://github.com/lhrangelis/meubolso-app/commit/bbf5a18) · [`1f8939b`](https://github.com/lhrangelis/meubolso-app/commit/1f8939b) |
+| [Fases 5.2 a 5.13](#fases-52-a-513) | Conexão pessoal, múltiplas instituições, regras bancárias, transferências e conciliação. | [`bbf5a18`](https://github.com/lhrangelis/meubolso-app/commit/bbf5a189e96d40053d1a0ab4ca73ba8b153ec316) · [`1f8939b`](https://github.com/lhrangelis/meubolso-app/commit/1f8939b9e2c8d62e78b231a08f932ec915f35cd5) |
 | Android 1.0.0 (4) em validação | Google, importação automática no vínculo, central e push. | [`41d1529`](https://github.com/lhrangelis/meubolso-app/commit/41d15298cb41b11a01764096a8bd833f0d0ab319) |
 
 ### Comparar etapas
@@ -112,11 +124,35 @@ As notas abaixo detalham as fases da mais recente para a mais antiga.
 - Envio remoto opcional para calendário e avisos bancários no Android. O servidor consulta recibos do Expo. O bloqueio automático preserva os agendamentos e a saída explícita solicita cancelamento.
 - [Validação pendente](docs/qa/TESTES_PENDENTES.md) da entrega física, do primeiro vínculo com dados novos e dos fluxos em múltiplos aparelhos.
 
+## Fases 5.2 a 5.13
+
+25 de dezembro de 2026 · As fases identificam etapas do desenvolvimento. O Git reúne as mudanças em dois commits, [até a 5.9](https://github.com/lhrangelis/meubolso-app/commit/bbf5a189e96d40053d1a0ab4ca73ba8b153ec316) e [da 5.10 à 5.13](https://github.com/lhrangelis/meubolso-app/commit/1f8939b9e2c8d62e78b231a08f932ec915f35cd5). A última fase com tag no Git é `fase-5.1`.
+
+| Fase | O que mudou |
+| --- | --- |
+| [5.2](docs/pluggy-poc.md) | Primeira leitura do Mercado Pago no Windows, isolada do aplicativo. |
+| [5.3](docs/pluggy-supabase.md#fase-53--verificação-pessoal-no-supabase) | Verificação da conexão pelo Supabase com acesso restrito ao titular. |
+| [5.4](docs/pluggy-supabase.md#fase-54--contas-e-saldos) | Consulta de contas e saldos antes de criar ou vincular uma conta. |
+| [5.5](docs/pluggy-supabase.md#fase-55--primeira-importação-do-extrato) | Importação de até 90 dias de movimentos efetivados, com revisão de coincidências e cálculo do saldo inicial. |
+| [5.5.1](docs/pluggy-supabase.md#fase-551--revisar-categorias-antes-da-importação) | Revisão das sugestões de categoria antes da confirmação. |
+| [5.6](docs/pluggy-supabase.md#fase-56--sincronização-automática) | Agendamento de consultas no servidor, com pausa e retomada por conta. |
+| [Webhook opcional](docs/pluggy-supabase.md#webhook-opcional) | Eventos assinados da Pluggy antecipam a consulta das contas ativas da conexão. |
+| [5.7.1](docs/pluggy-supabase.md#fase-571--painel-de-open-finance) | Painel com a última tentativa, a próxima consulta e o teste de webhook assinado. |
+| [5.7.2 a 5.7.4](docs/pluggy-supabase.md#fases-572-a-574--gestão-da-conexão) | Histórico de sincronizações, consulta do consentimento e desvinculação com opção de manter os dados. |
+| [5.8](docs/pluggy-supabase.md#fase-58--transferências-próprias) | Associação das duas pontas de transferências entre contas próprias. |
+| [5.9](docs/pluggy-supabase.md#fase-59--regras-pessoais) | Regras pessoais de categorização por descrição. |
+| [5.10](docs/pluggy-supabase.md#fase-510--conciliação-bancária) | Conciliação do saldo e investigação de diferenças no extrato. |
+| [5.11](docs/pluggy-supabase.md#fase-511--múltiplas-instituições-no-passport) | Várias instituições no Passport, cada conta com agenda independente. |
+| [5.12](docs/pluggy-supabase.md#fase-512--avisos-do-open-finance) | Consulta dos últimos 30 avisos bancários do titular e controle de leitura. |
+| [5.13](docs/pluggy-supabase.md#fase-513--estabilidade-e-validação) | Adiamento durante a atualização da instituição, bloqueio de lotes incompletos e agrupamento de avisos repetidos por até 24 horas. |
+
+A [configuração atual](docs/pluggy-supabase.md) inclui a importação automática no vínculo, introduzida em 27 de dezembro.
+
 ## 24 de dezembro de 2026 · Fase 5.1
 
 - A versão reúne gestão de faturas, importação CSV e OFX, metas, relatórios, alertas e [lançamentos offline](docs/evolucao-local.md).
-- Após o [QA 04](docs/qa/QA_REPORT_04.md), a correção reforçou o bloqueio por inatividade. A tag `fase-5.1` aponta para o código do APK de QA, versão 1.0.0 (3).
-- O responsável pelo projeto concluiu os [testes no Android](docs/qa/CHECKLIST_ANDROID_0e72678.md) sem relatar problemas. Os 59 testes automatizados, o lint e a verificação de tipos passaram.
+- Após o [QA 04](docs/qa/old/QA_REPORT_04.md), a correção reforçou o bloqueio por inatividade. A tag `fase-5.1` aponta para o código do APK de QA, versão 1.0.0 (3).
+- O responsável pelo projeto concluiu os [testes no Android](docs/qa/old/CHECKLIST_ANDROID_0e72678.md) sem relatar problemas. Os 59 testes automatizados, o lint e a verificação de tipos passaram.
 - O Supabase de desenvolvimento já tinha as sete migrações do repositório. A conferência encontrou políticas de segurança por linha ativadas nas 15 tabelas do esquema financeiro.
 
 ## 22 de dezembro de 2026 · Fase 5

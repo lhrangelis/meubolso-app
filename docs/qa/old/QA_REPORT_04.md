@@ -7,7 +7,7 @@
 | QA 03 | 43 | 5 | 5 | 0 | 53 |
 | QA 04 | 43 | 1 | 5 | 4 | 53 |
 
-D03 passou no escopo diurno e simulado. N02–N05 passaram de falha no host para pendência de entrega real. A03 passou de aprovado a falha pelo controle obrigatório de inatividade. Os cinco bloqueios permanecem. Os controles adicionais não entram na soma. [Baixar evidências sanitizadas](evidencias/MeuBolso-QA-04.zip).
+D03 passou no escopo diurno e simulado. N02–N05 passaram de falha no host para pendência de entrega real. A03 passou de aprovado a falha pelo controle obrigatório de inatividade. Os cinco bloqueios permanecem. Os controles adicionais não entram na soma. Evidências sanitizadas em arquivo local fora do Git (`docs/qa/evidencias/MeuBolso-QA-04.zip`).
 
 ## Achado prioritário e reteste
 

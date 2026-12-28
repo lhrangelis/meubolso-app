@@ -1,6 +1,8 @@
 # MeuBolso · Testes no Android físico
 
-**Execução** ____/____/____ · **Modelo** __________ · **Android** ____ · **Build** __________ · **Branch** features
+**Execução** ____/____/____ · **Modelo** __________ · **Android** ____ · **Build** __________ · **Branch** __________
+
+Use este roteiro para regressão. Registre os testes de Google, Open Finance e push no [checklist atual](qa/TESTES_PENDENTES.md).
 
 Marque somente o que passou no aparelho. Registre falhas e bloqueios pelo código de cada teste. Use dados fictícios. Não inclua e-mails, tokens ou dados financeiros reais nas evidências.
 
@@ -8,7 +10,7 @@ Marque somente o que passou no aparelho. Registre falhas e bloqueios pelo códig
 
 - [ ] P01 · Abrir a versão local atualizada no Android. Confirmar que aparecem “Explorar demonstração” e, dentro dela, “Quanto posso gastar hoje?”. Se estiver usando o servidor Expo no PC, abrir o projeto pelo QR na mesma rede. O localhost do celular aponta para o próprio telefone.
 - [ ] P02 · Anotar versão do app, modelo, versão do Android, tipo de instalação, fuso e horário. Testar com teclado numérico e fonte ampliada. Os botões precisam continuar acessíveis.
-- [ ] P03 · Para os blocos pessoais, conferir o [ambiente de desenvolvimento preparado para QA](supabase-qa.md) com as sete migrações, dois usuários de teste com e-mail confirmado (A e B) e uma segunda sessão no PC. Se faltar ambiente, marcar esses blocos como bloqueados e seguir com a demonstração.
+- [ ] P03 · Para os blocos pessoais, conferir o [ambiente de desenvolvimento preparado para QA](supabase-qa.md) com as [migrações do projeto](../supabase/migrations/) aplicadas, dois usuários de teste com e-mail confirmado (A e B) e uma segunda sessão no PC. Se faltar ambiente, marcar esses blocos como bloqueados e seguir com a demonstração.
 
 ## 1 · Demonstração e navegação
 
@@ -88,7 +90,7 @@ Usar exclusivamente usuários de homologação. Para testar reinício offline, u
 
 Usar build nativa atualizada. Agendar antes das **9h locais** da data do aviso. Se o horário já passou, preparar outra data futura. Registrar hora prevista e recebida. Não alterar o relógio do sistema.
 
-- [ ] N01 · Em Início → Configurar alertas, negar a permissão quando solicitada. O app deve continuar utilizável. Habilitar notificações nas configurações do Android e salvar as preferências novamente.
+- [ ] N01 · Em Início → Sino → Preferências → Lembretes agendados → Configurar alertas, negar a permissão quando solicitada. O app deve continuar utilizável. Habilitar notificações nas configurações do Android e salvar as preferências novamente.
 - [ ] N02 · Ativar aviso de conta. Criar uma despesa pendente com vencimento daqui a dois dias. Amanhã às 9h, verificar aviso sem valor visível. Tocar e conferir o lançamento correto após desbloquear.
 - [ ] N03 · Ativar fechamento e vencimento. Fazer duas compras na mesma fatura com datas futuras. Conferir um aviso por evento do cartão, sem duplicação por compra. Ao tocar, Contas deve abrir.
 - [ ] N04 · Ativar resumo semanal. Na próxima segunda-feira às 9h, tocar no aviso e conferir no Dashboard o gasto dos últimos sete dias contra o Extrato.

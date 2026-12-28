@@ -1,6 +1,6 @@
 # MeuBolso · Testes pendentes
 
-[Documentação](../README.md) · [Build Android](../build-qa-android.md) · [Open Finance](../pluggy-supabase.md) · [Roteiro anterior](TESTES_PENDENTES_5_13.md)
+[Documentação](../README.md) · [Build Android](../build-qa-android.md) · [Open Finance](../pluggy-supabase.md) · [Roteiro anterior](old/TESTES_PENDENTES_5_13.md)
 
 **Referência em 27/12/2026** · Branch `open-finance` · Android 1.0.0 (4), perfil `qa`. O titular ainda não testou o APK 4. Não há aceite físico desta versão.
 
@@ -27,7 +27,7 @@ Comece por **P01 a P04**. Para cada caixa, registre aparelho, versão, horário,
 - [ ] **P05 · Diagnóstico.** Confira fila, última execução de `meubolso-push`, retorno do Expo e, depois de 15 minutos, resultado em `financas.push_receipts`. Registre somente horário e status. Um recibo positivo não comprova exibição na tela. Em ambiente isolado, simule indisponibilidade, token inválido e lote com respostas mistas. Confira tentativas, descarte de dispositivos inválidos e ausência de reenvio aos destinatários aceitos.
 - [ ] **P06 · Cancelamento.** Desative o envio bancário mantendo um lembrete remoto. Confira que o lembrete continua. Desative tudo, salve e verifique a fila. Depois reative e teste **Sair** online. Troque de usuário e confirme que o anterior não recebe novos avisos nesse aparelho. Repita com falha de rede ao sair e confira a orientação de recuperação.
 - [ ] **P07 · Permissões.** No Android 13 ou superior, negue o primeiro pedido, conceda nas configurações e salve novamente. Teste bloqueio global, canal Finanças silenciado e economia de bateria. Registre fabricante e versão.
-- [ ] **P08 · Inatividade.** Após minimizar e após cinco minutos sem interação, confira que o bloqueio protege a conta e preserva os avisos. Repita com e sem biometria. Se houver ADB, compare a contagem de alarmes antes e depois conforme [A03](CHECKLIST_ANDROID_0e72678.md).
+- [ ] **P08 · Inatividade.** Após minimizar e após cinco minutos sem interação, confira que o bloqueio protege a conta e preserva os avisos. Repita com e sem biometria. Se houver ADB, compare a contagem de alarmes antes e depois conforme [A03](old/CHECKLIST_ANDROID_0e72678.md).
 
 ## 2. Central, calendário e regras financeiras
 
@@ -66,7 +66,7 @@ Registre cada instituição separadamente. Compare Mercado Pago, Nubank e Santan
 - [ ] **R01 · Fluxo financeiro.** Em cenário fictício com R$ 1.000 e segunda conta zerada, gaste R$ 45 e transfira R$ 100. Espere R$ 855 e R$ 100, consolidado de R$ 955 e só R$ 45 de despesa. Confira filtros, tags, orçamento, simulação sem gravação e relatórios.
 - [ ] **R02 · Cartões e arquivos.** Revise parcelas com arredondamento, fechamento, pagamento parcial, antecipação, estorno, recorrências e virada de mês. Importe CSV e OFX fictícios duas vezes, confira duplicatas, exporte CSV e PDF e cancele o compartilhamento sem perder o formulário.
 - [ ] **R03 · Compartilhamento.** Use dois usuários de QA. Confira destinatário no compositor de e-mail sem enviar mensagem real, aceite do convite, visibilidade limitada aos recursos escolhidos, remoção de acesso e isolamento do extrato.
-- [ ] **R04 · Interface.** Confira logos das 15 instituições e a opção Outra, troca de tema, fontes grandes, tela estreita, leitor de tela, rolagem, teclado, botão Voltar e áreas seguras. Repita no Android e na web.
+- [ ] **R04 · Interface.** Confira logos das 15 instituições e a opção Outra, troca de tema, fontes grandes, tela estreita, leitor de tela, rolagem, teclado, botão Voltar e áreas seguras. Repita no Android e na web. Na prévia web de 390 × 844, o último “o” de **Demonstração** ficou sozinho na segunda linha do Início. Confira também em 412 × 892.
 - [ ] **R05 · iPhone físico.** Em build própria, repita acesso, Face ID, inatividade, fila offline, arquivos, compartilhamento e avisos locais com tela bloqueada. O push iOS depende de configuração APNs e validação separada.
 - [ ] **R06 · Ambiente novo.** Em clone limpo, execute a demonstração sem credenciais. Em homologação isolada, confira migrações, URLs dos agendamentos, isolamento por usuário, publicação das funções, cópia de segurança e restauração. Não execute contra dados pessoais.
 
