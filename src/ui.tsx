@@ -87,8 +87,9 @@ export function Brand({ badge = 'Demonstração', children }: { badge?: string; 
   const { s, color, mode, toggle } = useTheme();
   const { width, fontScale } = useWindowDimensions();
   const compact = width / fontScale < 370;
+  const tight = compact || (!!children && width / fontScale < 410);
   const status =
-    compact && badge === 'Demonstração'
+    tight && badge === 'Demonstração'
       ? 'Demo'
       : compact && badge === 'Acesso pessoal'
         ? 'Acesso'
