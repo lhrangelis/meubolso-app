@@ -15,7 +15,7 @@ Use Node.js 24 com npm e execute `npm.cmd ci` na raiz do repositório. O arquivo
 ## Habilitar o modo pessoal em uma nova instalação
 
 1. Crie um projeto Supabase isolado. Antes de aplicar as [migrações](../supabase/migrations), confira Auth, Vault, Cron e pg_net. Revise `20261224235312_pluggy_net_privado.sql` se o banco já tiver outros agendamentos. Em um ambiente existente, compare o histórico e aplique somente as versões pendentes.
-2. **Antes de executar**, substitua o destino de `meubolso-push` nas migrações `20261228001255_push_android.sql` e `20261228002532_push_recibos.sql` pela URL da função no seu projeto. Os scripts incluem o endereço do ambiente original. Aplique em ordem crescente e mantenha `financas` e `pluggy` fora dos esquemas expostos pela Data API.
+2. Aplique todas as migrações em ordem crescente e mantenha `financas` e `pluggy` fora dos esquemas expostos pela Data API. Antes de cadastrar aparelhos, defina o [destino do push](#destino-do-push).
 3. Habilite e-mail e senha, com confirmação de e-mail. Configure a Site URL de desenvolvimento como `http://localhost:3000`.
 4. Copie o exemplo e preencha os dois valores no arquivo local com a URL HTTPS e a chave publicável do seu projeto.
 
@@ -26,6 +26,19 @@ Copy-Item .env.example .env.local
 5. Reinicie o Expo e abra [a prévia](http://localhost:3000). Confira se os campos de acesso aparecem. Quando a URL ou o formato da chave forem inválidos, a demonstração continuará disponível.
 
 O cliente aceita URLs no domínio padrão do Supabase e chaves com prefixo `sb_publishable_`. Valores com prefixo `EXPO_PUBLIC_` são incluídos no aplicativo. Nunca use chaves administrativas, senhas do banco ou segredos da Pluggy nesses campos. O Git ignora `.env.local`.
+
+### Destino do push
+
+A migração `20261229120000_push_destino.sql` substitui o endereço fixo das duas migrações de push anteriores, que não precisam ser editadas. Depois de aplicá-la, execute no SQL Editor de cada ambiente, com a URL do próprio projeto e sem barra final:
+
+```sql
+insert into financas.push_target(url) values ('https://SEU-PROJETO.supabase.co')
+on conflict (id) do update set url = excluded.url;
+```
+
+- **Ambiente existente.** Execute o comando logo após a migração. Até lá, os envios remotos ficam parados. Ao retomar, avisos vencidos há mais de um dia são descartados.
+- **Sem configuração.** O agendamento falha com `push_target_missing` em `cron.job_run_details` quando há aviso ou recibo a processar. Nenhuma chamada é feita.
+- **Backup restaurado em outro projeto.** O destino acompanha a cópia. Suspenda o agendamento `meubolso-push` e corrija a URL antes de reativá-lo.
 
 ## Cadastro e recuperação
 

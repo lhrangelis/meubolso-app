@@ -921,18 +921,41 @@ test('PostgreSQL: isolamento por titular, referências, atomicidade e conflitos'
     assert.equal(detached.synced,false);
     assert.equal(Number(detached.opening),-1255);
     await db.exec(`reset role; create schema if not exists net;
+      create table net.sent(url text,headers jsonb);
       create or replace function net.http_post(url text,headers jsonb,body jsonb,timeout_milliseconds int)
-      returns bigint language sql as $$select 1::bigint$$;
+      returns bigint language sql as $$insert into net.sent values($1,$2) returning 1::bigint$$;
       create function cron.schedule(text,text,text) returns bigint language sql as $$select 1::bigint$$;`);
     await db.exec(await readFile('supabase/migrations/20261228001255_push_android.sql', 'utf8'));
     await db.exec(await readFile('supabase/migrations/20261228002532_push_recibos.sql', 'utf8'));
+    await db.exec(await readFile('supabase/migrations/20261229120000_push_destino.sql', 'utf8'));
     await db.exec(`savepoint push_test; set role authenticated; set request.jwt.claim.sub='${a}';
       select public.financas_alert_settings('phone','ExpoPushToken[test]','[]',true);
       select public.financas_push_test('phone');
       select public.financas_alert_settings('phone','ExpoPushToken[test]','[]',true);`);
     assert.equal((await db.query("select count(*)::int n from financas.alerts where kind='test'")).rows[0].n,1);
-    await db.exec("reset role; update financas.alerts set at_time=now(); select financas.wake_push();");
+    await db.exec('reset role; select financas.wake_push(); update financas.alerts set at_time=now(); savepoint target');
+    await assert.rejects(db.exec('select financas.wake_push()'), /push_target_missing/);
+    await db.exec('rollback to target');
+    assert.equal((await db.query('select * from net.sent')).rows.length,0);
+    assert.equal((await db.query("select count(*)::int n from financas.alerts where kind='test'")).rows[0].n,1);
+    for (const url of ['http://homolog.supabase.co','https://homolog.supabase.co/','https://homolog.supabase.co.evil.test']) {
+      await assert.rejects(db.query('insert into financas.push_target(url) values($1)',[url]), { code: '23514' });
+      await db.exec('rollback to target');
+    }
+    for (const role of ['anon','authenticated']) {
+      await db.exec('set role '+role);
+      await assert.rejects(db.query('select * from financas.push_target'), { code: '42501' });
+      await db.exec('rollback to target');
+    }
+    const retarget=url=>db.query(`insert into financas.push_target(url) values($1)
+      on conflict(id) do update set url=excluded.url`,[url]);
+    await retarget('https://producao.supabase.co');
+    await retarget('https://homolog.supabase.co');
+    await db.exec('select financas.wake_push()');
     const wake=(await db.query("select ticket from financas.push_wake")).rows[0];
+    const outgoing=(await db.query('select url,headers from net.sent')).rows;
+    assert.deepEqual(outgoing.map(x=>x.url),['https://homolog.supabase.co/functions/v1/meubolso-push']);
+    assert.equal(outgoing[0].headers['x-push-ticket'],wake.ticket);
     await db.exec('set role service_role');
     const claimPush=async()=> (await db.query('select public.financas_push_claim($1) ok',[wake.ticket])).rows[0].ok;
     assert.equal(await claimPush(),true);
