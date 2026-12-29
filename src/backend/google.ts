@@ -7,6 +7,21 @@ if (!mobile && typeof window !== 'undefined' && window.opener) {
   WebBrowser.maybeCompleteAuthSession();
 }
 
+// O SDK pode usar PKCE plain em aparelhos sem Web Crypto.
+export async function createProof() {
+  const verifier = Array.from(await Crypto.getRandomBytesAsync(32), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('');
+  const digest = await Crypto.digestStringAsync(
+    Crypto.CryptoDigestAlgorithm.SHA256,
+    verifier,
+    { encoding: Crypto.CryptoEncoding.BASE64 },
+  );
+  return {
+    verifier,
+    challenge: digest.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''),
+  };
+}
 export async function signInWithGoogle() {
   if (!client) throw Error();
   if (mobile && Constants.executionEnvironment === 'storeClient')
@@ -18,15 +33,7 @@ export async function signInWithGoogle() {
     return 'O login com Google ainda não está disponível. Entre com e-mail e senha.';
 
   const redirectTo = mobile ? 'financasdemo:///' : window.location.origin + '/';
-  // O SDK pode usar PKCE plain em aparelhos sem Web Crypto.
-  const verifier = Array.from(await Crypto.getRandomBytesAsync(32), (byte) =>
-    byte.toString(16).padStart(2, '0'),
-  ).join('');
-  const digest = await Crypto.digestStringAsync(
-    Crypto.CryptoDigestAlgorithm.SHA256,
-    verifier,
-    { encoding: Crypto.CryptoEncoding.BASE64 },
-  );
+  const { verifier, challenge } = await createProof();
   const { data, error } = await client.auth.signInWithOAuth({
     provider: 'google',
     options: {
@@ -34,7 +41,7 @@ export async function signInWithGoogle() {
       skipBrowserRedirect: true,
       queryParams: {
         prompt: 'select_account',
-        code_challenge: digest.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''),
+        code_challenge: challenge,
         code_challenge_method: 's256',
       },
     },

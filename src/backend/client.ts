@@ -3,17 +3,16 @@ import { createClient, isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import * as Local from 'expo-local-authentication';
+import { readWebReturn } from '../domain/email-link';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim();
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim();
 export const authUrl = url?.replace(/\/$/, '') + '/auth/v1';
 export const authHeaders = { apikey: key ?? '', 'Content-Type': 'application/json' };
 // A inicialização do SDK pode consumir o fragmento antes da montagem da tela.
-export const recoveryLink =
-  Platform.OS === 'web' &&
-  typeof window !== 'undefined' &&
-  window.location.origin === 'http://localhost:3000' &&
-  new URLSearchParams(window.location.hash.slice(1)).get('type') === 'recovery';
+export const webReturn = readWebReturn(
+  Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.hash : '',
+);
 export const client =
   url &&
   /^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(url) &&
@@ -21,15 +20,12 @@ export const client =
     ? createClient(url, key, {
         auth: {
           persistSession: false,
-          detectSessionInUrl:
-            Platform.OS === 'web' &&
-            typeof window !== 'undefined' &&
-            window.location.origin === 'http://localhost:3000',
+          detectSessionInUrl: Platform.OS === 'web' && typeof window !== 'undefined',
           autoRefreshToken: true,
         },
       })
     : null;
-const tokenKey =
+export const tokenKey =
   'financas.' + (url?.split('/')[2]?.split('.')[0] ?? 'local') + '.refresh';
 export const mobile = Platform.OS !== 'web';
 // Android 9 e 10 não aceitam BIOMETRIC_STRONG combinado com DEVICE_CREDENTIAL.

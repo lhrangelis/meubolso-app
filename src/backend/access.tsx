@@ -9,7 +9,10 @@ import {
 } from 'react';
 import { AppState, Text, TextInput, View, Pressable } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { addEventListener, getInitialURL } from 'expo-linking';
 import { signInWithGoogle } from './google';
+import { emailBlocked, finishRecovery, firstUse, sendRecovery, signUp } from './email';
+import { readEmailReturn } from '../domain/email-link';
 import {
   client,
   remember,
@@ -17,7 +20,7 @@ import {
   mobile,
   enrolled,
   unlock,
-  recoveryLink,
+  webReturn,
 } from './client';
 import { startInactivityTimer } from './inactivity';
 import { LedgerProvider } from '../state/ledger';
@@ -48,16 +51,20 @@ function Button({
     </Pressable>
   );
 }
-const callback = 'http://localhost:3000';
+const expired =
+  'Este link expirou ou já foi usado. Entre com sua senha ou solicite um novo em Esqueci a senha.';
+const confirmed = 'E-mail confirmado. Entre com sua senha.';
 function SignIn({
   demo,
   sessionNotice,
+  welcome,
   enter,
   recovery,
   cancel,
 }: {
   demo: () => void;
   sessionNotice: string;
+  welcome: string;
   enter: (s: Session) => Promise<void>;
   recovery: boolean;
   cancel: () => void;
@@ -76,7 +83,7 @@ function SignIn({
   const [step, select] = useState<'login' | 'create' | 'forgot'>('login');
   const [busy, wait] = useState(false),
     [message, show] = useState(''),
-    [info, notify] = useState('');
+    [info, notify] = useState(welcome);
   const create = step === 'create',
     forgot = step === 'forgot';
   function change(next: typeof step) {
@@ -116,6 +123,8 @@ function SignIn({
       (!password || ((create || recovery) && password.length < 12))
     )
       return show('Use uma senha com pelo menos 12 caracteres.');
+    const blocked = (create || forgot) && emailBlocked();
+    if (blocked) return show(blocked);
     reveal(false);
     wait(true);
     show('');
@@ -126,35 +135,35 @@ function SignIn({
         if (error) throw error;
         await cancel();
       } else if (forgot) {
-        const { error } = await client.auth.resetPasswordForEmail(address, {
-          redirectTo: callback,
-        });
-        if (error) throw error;
+        await sendRecovery(address);
         change('login');
         notify(
-          'Se houver uma conta, abra o link recebido no navegador deste PC para escolher uma nova senha.',
+          'Se houver uma conta, abra o link recebido por e-mail ' +
+            (mobile ? 'neste celular' : 'neste navegador') +
+            ' para escolher uma nova senha.',
         );
       } else {
-        const { data, error } = create
-          ? await client.auth.signUp({
-              email: address,
-              password,
-              options: { emailRedirectTo: callback },
-            })
-          : await client.auth.signInWithPassword({ email: address, password });
-        if (error) throw error;
-        if (data.session) await enter(data.session);
+        let session: Session | null;
+        if (create) session = await signUp(address, password);
+        else {
+          const { data, error } = await client.auth.signInWithPassword({ email: address, password });
+          if (error) throw error;
+          session = data.session;
+        }
+        if (session) await enter(session);
         else {
           change('login');
           notify(
-            'Abra o link de confirmação no navegador deste PC. Depois entre com sua senha.',
+            'Abra o link de confirmação recebido por e-mail ' +
+              (mobile ? 'neste celular' : 'neste navegador') +
+              '. Depois entre com sua senha.',
           );
         }
       }
     } catch {
       show(
         create || forgot
-          ? 'Não foi possível enviar o e-mail. Confira o endereço da equipe e o limite de envios do Supabase.'
+          ? 'Não foi possível enviar o e-mail. Confira o endereço e a conexão ou tente novamente mais tarde.'
           : recovery
             ? 'Não foi possível alterar a senha. Solicite um novo link.'
             : 'Confira o e-mail, a senha, a confirmação do cadastro e a conexão.',
@@ -183,7 +192,8 @@ function SignIn({
             : recovery
               ? 'Escolha uma senha nova e entre novamente.'
               : create || forgot
-                ? 'Use o e-mail vinculado à equipe do Supabase. Abra o link neste PC com a prévia na porta 3000.'
+                ? 'Enviaremos um link para o seu e-mail. Abra-o ' +
+                  (mobile ? 'neste celular.' : 'neste navegador.')
                 : 'Entre para consultar suas contas e salvar lançamentos.'}
         </Text>
       </View>
@@ -360,7 +370,16 @@ export function Access({ children }: { children: ReactNode }) {
   const protectedDevice = useRef(false);
   const [resume, reconnect] =
     useState<Awaited<ReturnType<typeof restore>>>(null);
-  const [error, show] = useState('');
+  const [error, show] = useState(
+    client && webReturn.failed ? expired : '',
+  );
+  const [welcome, greet] = useState(
+    client && webReturn.flow === 'signup' ? confirmed : '',
+  );
+  const signedIn = useRef(false);
+  useEffect(() => {
+    signedIn.current = mode === 'private' || mode === 'locked';
+  }, [mode]);
   const exit = useCallback(async (reason: ExitReason = 'signOut') => {
     reconnect(null);
     protectedDevice.current = false;
@@ -393,6 +412,7 @@ export function Access({ children }: { children: ReactNode }) {
         await remember(session.refresh_token, session.user.id);
       identify(session.user.id);
       show('');
+      greet('');
       setMode('private');
     } catch {
       await exit();
@@ -406,7 +426,7 @@ export function Access({ children }: { children: ReactNode }) {
       if (
         session &&
         (event === 'PASSWORD_RECOVERY' ||
-          (event === 'INITIAL_SESSION' && recoveryLink))
+          (event === 'INITIAL_SESSION' && webReturn.flow === 'recovery'))
       ) {
         setMode('recovery');
         return;
@@ -425,10 +445,42 @@ export function Access({ children }: { children: ReactNode }) {
           show('Falha ao atualizar sessão protegida.'),
         );
     });
+    let recovering = false;
+    async function receive(url: string | null, initial = false) {
+      const link = readEmailReturn(url);
+      if (!url || !link) return;
+      if (!(await firstUse(url).catch(() => true)) && initial) return;
+      if (link.flow === 'signup') {
+        if (active && !signedIn.current) {
+          show(link.code ? '' : expired);
+          greet(link.code ? confirmed : '');
+        }
+        return;
+      }
+      const session = link.code
+        ? await finishRecovery(link.code).catch(() => null)
+        : null;
+      if (!active) return;
+      if (!session) {
+        if (!signedIn.current) show(expired);
+        return;
+      }
+      recovering = true;
+      protectedDevice.current = false;
+      reconnect(null);
+      show('');
+      setMode('recovery');
+    }
+    const links = mobile
+      ? addEventListener('url', ({ url }) => void receive(url))
+      : null;
     if (mobile)
-      void restore()
+      void getInitialURL()
+        .catch(() => null)
+        .then((url) => receive(url, true))
+        .then(() => (recovering ? undefined : restore()))
         .then((session) => {
-          if (!active) return;
+          if (!active || recovering || session === undefined) return;
           if (session) {
             protectedDevice.current = true;
             identify(session.id);
@@ -437,13 +489,14 @@ export function Access({ children }: { children: ReactNode }) {
           } else setMode('login');
         })
         .catch(() => {
-          if (active) {
+          if (active && !recovering) {
             setMode('login');
             show('Entre novamente por e-mail para acessar sua conta.');
           }
         });
     return () => {
       active = false;
+      links?.remove();
       data.subscription.unsubscribe();
     };
   }, []);
@@ -510,7 +563,8 @@ export function Access({ children }: { children: ReactNode }) {
     return (
       <View style={s.page}>
         <SignIn
-          key={mode}
+          key={mode + welcome}
+          welcome={welcome}
           recovery={mode === 'recovery'}
           cancel={() => exit()}
           demo={() => {

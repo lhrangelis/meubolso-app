@@ -42,9 +42,22 @@ on conflict (id) do update set url = excluded.url;
 
 ## Cadastro e recuperação
 
-Escolha **Criar conta**, use uma senha exclusiva com ao menos 12 caracteres e confirme o cadastro pelo link enviado ao seu e-mail. Abra esse link no PC com o servidor da porta 3000 ativo. Volte ao aplicativo e entre. O primeiro acesso cria uma conta manual com saldo inicial de R$ 0,00.
+Escolha **Criar conta**, use uma senha exclusiva com ao menos 12 caracteres e confirme o cadastro pelo link enviado ao seu e-mail. Abra esse link onde fez o pedido e entre com a senha. O primeiro acesso cria uma conta manual com saldo inicial de R$ 0,00.
 
-Para redefinir a senha, use **Esqueci a senha** e abra o link no mesmo PC. O retorno está configurado para localhost. Para disponibilizar esse fluxo fora do ambiente local, revise os redirecionamentos no Supabase e em [client.ts](../src/backend/client.ts) e [access.tsx](../src/backend/access.tsx).
+Para redefinir a senha, use **Esqueci a senha**. O link volta para o lugar do pedido.
+
+- **Celular.** O link abre o aplicativo instalado. A troca só funciona no aparelho que fez o pedido, com o pedido mais recente. O Expo Go não recebe esses links.
+- **Web.** O link abre a origem em que o pedido foi feito. Em `localhost`, o servidor precisa estar ativo no mesmo PC.
+
+No Supabase, em **Authentication → URL Configuration → Redirect URLs**, cadastre os retornos usados:
+
+| Retorno | Uso |
+| --- | --- |
+| `financasdemo:///**` | Aplicativo instalado, incluindo cadastro, recuperação e Google |
+| `http://localhost:3000/` | Prévia local |
+| `https://SEU-DOMINIO/` | Web publicada com acesso pessoal na raiz do domínio, se houver |
+
+Sem o retorno cadastrado, o Supabase usa a Site URL. Mantenha `{{ .ConfirmationURL }}` nos modelos de e-mail **Confirm signup** e **Reset password**.
 
 O [envio padrão do Supabase](https://supabase.com/docs/guides/auth/auth-smtp) restringe destinatários à equipe do projeto. Cada pessoa que clonar o repositório pode usar a demonstração ou configurar seu próprio projeto. Para testar com outros destinatários, configure SMTP próprio sem conceder acesso administrativo.
 
@@ -78,7 +91,8 @@ Se o QR Code não funcionar, verifique se os dois dispositivos podem se comunica
 | --- | --- |
 | Acesso pessoal indisponível | Verifique as variáveis em `.env.local` e reinicie o Expo. |
 | E-mail não recebido | Confira spam, endereço, limites de envio e configuração de SMTP. |
-| Link não abre no celular | Abra o e-mail pelo PC da prévia. No celular, localhost aponta para o próprio aparelho. |
+| Link não abre no celular | Confira `financasdemo:///**` nas Redirect URLs e se o aplicativo instalado é uma build com este recurso. Peça um novo link pelo próprio celular. |
+| Link expirado ou já usado | Solicite outro em **Esqueci a senha**. Verificadores de e-mail que abrem links automaticamente podem consumi-lo. |
 | Conta pessoal pede login após minimizar | Sem biometria compatível, o app encerra a sessão ao entrar em segundo plano ou após cinco minutos de inatividade. No Android 9, cadastre uma digital compatível e entre novamente para testar o desbloqueio. |
 | A aba atual não recarrega ao tocar | Para preservar os filtros, toque em **Atualizar dados** no Início ou puxe a consulta para baixo no celular. O gesto só está disponível na conta pessoal, fora dos formulários de edição. |
 | Dados divergentes entre aparelhos | Use **Atualizar dados** no fim do Início. Se houver conflito, recarregue e confira o extrato antes de repetir a alteração. |
