@@ -17,6 +17,7 @@ import {
   sample,
 } from '../domain/ledger';
 import { useLedger } from '../state/ledger';
+import { useTour } from '../tour';
 function Ribbon() {
   const { color } = useTheme();
 
@@ -59,6 +60,7 @@ export default function Home() {
     refreshing,
   } = useLedger();
   const [reset, ask] = useState(false);
+  const tour = useTour();
   const month = current(),
     rows = select(entries, month),
     { income, spent } = totals(rows.filter((e) => !e.pending || e.card));
@@ -174,6 +176,9 @@ export default function Home() {
             Dados fictícios. Ao recarregar, a demonstração volta ao estado
             inicial.
           </Text>
+          {tour.step === null && (
+            <LinkText label="Fazer o tour" press={() => tour.go(0)} />
+          )}
           {!reset ? (
             <LinkText label="Reiniciar demonstração" press={() => ask(true)} />
           ) : (

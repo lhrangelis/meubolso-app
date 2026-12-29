@@ -35,8 +35,9 @@ import {
 export default function Transaction() {
   const { s } = useTheme();
 
-  const { id, from, simulate } = useLocalSearchParams<{
+  const { id, from, simulate, example } = useLocalSearchParams<{
     simulate?: string;
+    example?: string;
     id?: string;
     from?: string;
   }>();
@@ -69,13 +70,15 @@ export default function Transaction() {
     old?.to ?? accounts.find((a) => a.id !== account)?.id ?? '',
   );
   const [credit, cardId] = useState(old?.card || ''),
-    [mode, repeat] = useState('Único'),
-    [times, quantity] = useState('2'),
+    [mode, repeat] = useState(example ? 'Parcelado' : 'Único'),
+    [times, quantity] = useState(example ? '3' : '2'),
     [pending, pend] = useState(!!old?.pending && !old.card);
   const card =
     kind === 'Despesa' ? cards.find((c) => c.id === credit) : undefined;
   const [date, day] = useState(() => dateText(old?.at ?? Date.now()));
-  const [value, change] = useState(old ? decimal(old.cents) : '');
+  const [value, change] = useState(
+    old ? decimal(old.cents) : example ? '450,00' : '',
+  );
   const [title, name] = useState(old?.title ?? '');
   const [error, warn] = useState(''),
     [confirm, ask] = useState(false);
@@ -223,8 +226,30 @@ export default function Transaction() {
         </Text>
       </Page>
     );
+  const simulation =
+    exploring &&
+    (price && start !== null ? (
+      <Simulation
+        base={{
+          id: draftId,
+          at: start,
+          title,
+          account,
+          category,
+          kind,
+          cents: price,
+          pending,
+        }}
+        mode={mode}
+        count={mode === 'Único' ? 1 : Number(times)}
+        card={card}
+      />
+    ) : (
+      <Text style={s.muted}>Informe valor e data para simular.</Text>
+    ));
   return (
     <Page title={old ? 'Editar lançamento' : 'Adicionar'} back>
+      {example && simulation}
       <Choices
         items={['Despesa', 'Receita', 'Transferência']}
         value={kind}
@@ -368,26 +393,7 @@ export default function Transaction() {
           press={() => toggle(!preview)}
         />
       )}
-      {exploring &&
-        (price && start !== null ? (
-          <Simulation
-            base={{
-              id: draftId,
-              at: start,
-              title,
-              account,
-              category,
-              kind,
-              cents: price,
-              pending,
-            }}
-            mode={mode}
-            count={mode === 'Único' ? 1 : Number(times)}
-            card={card}
-          />
-        ) : (
-          <Text style={s.muted}>Informe valor e data para simular.</Text>
-        ))}
+      {!example && simulation}
       <ErrorText text={error} />
       <Action
         label={

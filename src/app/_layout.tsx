@@ -5,6 +5,7 @@ import { View, Text, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Access } from '../backend/access';
 import { Icon } from '../ui';
+import { Tour, TourProvider } from '../tour';
 
 const links = [
   ['/', 'home', 'Início'],
@@ -26,6 +27,7 @@ function Navigation() {
   const path = usePathname();
   return (
     <Access>
+      <TourProvider>
       <View style={s.page}>
         <Stack
           screenOptions={{
@@ -35,6 +37,7 @@ function Navigation() {
           }}
         />
         <Listener />
+        <Tour />
         {path !== '/despesa' && (
           <SafeAreaView
             edges={['bottom', 'left', 'right']}
@@ -97,6 +100,7 @@ function Navigation() {
           </SafeAreaView>
         )}
       </View>
+      </TourProvider>
     </Access>
   );
 }

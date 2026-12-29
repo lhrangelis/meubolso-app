@@ -18,7 +18,7 @@ Aplicativo de finanças pessoais para acompanhar o saldo das contas, planejar ga
 
 ## Experimentar sem cadastro
 
-Abra a [demonstração online](https://lhrangelis.github.io/meubolso-app/) e toque em **Explorar demonstração**.
+Abra a [demonstração online](https://lhrangelis.github.io/meubolso-app/) e toque em **Explorar demonstração**. Um tour opcional apresenta o app em quatro passos.
 
 Para executar no seu computador, com Git, Node.js 24 e npm instalados, use os comandos abaixo no PowerShell.
 
