@@ -13,6 +13,7 @@ import {
   goStatement,
 } from '../shared';
 import { useTheme } from '../theme';
+import { router } from 'expo-router';
 import { Action } from '../ui';
 import { useLedger } from '../state/ledger';
 import {
@@ -151,6 +152,9 @@ export default function Planning() {
           edit(false);
         }}
       />
+      {!editing && (
+        <LinkText label="Ver vencimentos no calendário" press={() => router.push('/calendario')} />
+      )}
       {budget && (
         <Period
           future

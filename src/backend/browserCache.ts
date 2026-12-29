@@ -1,16 +1,31 @@
 // IndexedDB mantém a chave não exportável, separada do snapshot no armazenamento web.
+export async function forgetKey(id: string) {
+  const db = await openKeys();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction('keys', 'readwrite');
+      tx.objectStore('keys').delete(id);
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+const openKeys = () =>
+  new Promise<IDBDatabase>((resolve, reject) => {
+    const req = indexedDB.open('meubolso-keys', 1);
+    req.onupgradeneeded = () => req.result.createObjectStore('keys');
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
 async function browserKey(id: string) {
   const candidate = await crypto.subtle.generateKey(
     { name: 'AES-GCM', length: 256 },
     false,
     ['encrypt', 'decrypt'],
   );
-  const db = await new Promise<IDBDatabase>((resolve, reject) => {
-    const req = indexedDB.open('meubolso-keys', 1);
-    req.onupgradeneeded = () => req.result.createObjectStore('keys');
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
+  const db = await openKeys();
   try {
     return await new Promise<CryptoKey>((resolve, reject) => {
       const tx = db.transaction('keys', 'readwrite'),

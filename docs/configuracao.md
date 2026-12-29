@@ -61,6 +61,16 @@ Sem o retorno cadastrado, o Supabase usa a Site URL. Mantenha `{{ .ConfirmationU
 
 O [envio padrão do Supabase](https://supabase.com/docs/guides/auth/auth-smtp) restringe destinatários à equipe do projeto. Cada pessoa que clonar o repositório pode usar a demonstração ou configurar seu próprio projeto. Para testar com outros destinatários, configure SMTP próprio sem conceder acesso administrativo.
 
+## Exclusão de conta
+
+No Início da conta pessoal, **Excluir conta** pede a palavra EXCLUIR e uma nova entrada, por senha ou Google. O recurso exige a migração `20261229150000_excluir_conta.sql`. Sem ela, o app avisa que a exclusão está indisponível e nada é apagado.
+
+- **O que é apagado.** O usuário do Supabase Auth, suas sessões e todos os registros ligados a ele: dados financeiros, vínculos bancários, segredos no Vault, avisos, aparelhos e convites. No aparelho usado, o app também remove o cache e as preferências de avisos.
+- **Espaços compartilhados.** Os espaços administrados pela pessoa são encerrados para todos. Os dados pessoais dos demais participantes permanecem.
+- **Proteção no servidor.** A função só aceita uma entrada por senha ou Google feita nos últimos cinco minutos. Renovar a sessão não conta.
+- **O que permanece.** Backups e logs do Supabase seguem a retenção do projeto. A autorização na Pluggy deve ser revogada por lá. Se a conta excluída era a do titular configurado, remova também `PLUGGY_OWNER_ID` e os itens das variáveis das funções. Outros aparelhos mantêm a cópia local cifrada até a limpeza dos dados do app.
+- **Projeto compartilhado.** O acesso apagado é o do projeto Supabase inteiro. Não use o mesmo projeto para outros aplicativos.
+
 ## Atualizar a partir da Fase 4
 
 As duas primeiras migrações foram renomeadas para coincidir com as versões do projeto original. Se o banco já contém a estrutura da Fase 4, confira o histórico e aplique somente a terceira migração se ausente. Não recrie as tabelas. O aplicativo anterior não persiste os novos campos. Atualize os clientes antes de testar mudanças simultâneas.

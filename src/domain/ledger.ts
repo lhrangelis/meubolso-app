@@ -320,8 +320,30 @@ export function sample(empty = false): Data {
     add(n, 18, 'Aplicativo de transporte', 3280, 'Transporte');
     add(n, 20, 'Almoço', 4500, 'Alimentação');
   }
+  const card: Credit = {
+    id: 'cartao', name: 'Cartão exemplo', brand: 'Visa', account: '1',
+    ceiling: 300000, closing: 20, due: 28,
+  };
+  // Previsões e parcelas mostram os próximos meses no calendário.
+  function plan(id: string, day: number, title: string, cents: number, category: Category,
+    kind: Kind = 'Despesa', series = 'Mensal', credit?: Credit, start = month + 1) {
+    const at = monthDate(start, credit ? Math.min(day, new Date().getDate()) : day).getTime();
+    entries.push(...schedule(
+      { id, title, cents, kind, category, account: '1', at }, series, 3, credit,
+    ));
+  }
+  plan('salario', 1, 'Salário', 410000, 'Outros', 'Receita');
+  plan('aluguel', 2, 'Aluguel', 165000, 'Moradia');
+  plan('internet', 8, 'Internet', 11990, 'Moradia');
+  plan('academia', 12, 'Academia', 8990, 'Lazer');
+  plan('fone', 10, 'Fone de ouvido', 45000, 'Compras', 'Despesa', 'Parcelado', card, month);
+  const today = calendarDay(Date.now());
+  for (const e of entries)
+    if (e.bill && e.bill < today) Object.assign(e, { pending: false, closed: true, paid: e.bill });
+  entries.sort((a, b) => b.at - a.at);
   return {
     custom: [],
+    cards: [card],
     accounts: [
       { id: '1', name: 'Conta pessoal', opening: 100000 },
       {
@@ -343,6 +365,7 @@ export function sample(empty = false): Data {
       {
         id: 'reserva',
         name: 'Reserva de emergência',
+        deadline: calendarDay(monthDate(month + 7, 0).getTime()),
         target: 1000000,
         saved: 360000,
       },
@@ -460,7 +483,7 @@ export const localTime = (iso: string) => new Date(iso + 'T00:00:00').getTime();
 export const dueTime = (e: Entry) => (e.bill ? localTime(e.bill) : e.at);
 export const overdue = (e: Entry) =>
   !!e.pending && calendarDay(dueTime(e)) < calendarDay(Date.now());
-const clampedDay = (month: number, day: number) =>
+export const clampedDay = (month: number, day: number) =>
   monthDate(month, Math.min(day, monthDate(month + 1, 0).getDate())).getTime();
 export function invoiceDate(at: number, card: Credit) {
   const month =

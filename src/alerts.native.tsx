@@ -84,7 +84,8 @@ export async function stopAlerts(owner: string, reason: ExitReason) {
     if (preserveAlerts(reason)) return;
     if (prefs) {
       await cancel(owner);
-      if (prefs.remote) await remote(prefs.device, []);
+      // Com a conta excluída, o servidor já removeu o cadastro do aparelho.
+      if (prefs.remote && reason !== 'deleted') await remote(prefs.device, []);
       await AsyncStorage.removeItem(key(owner));
     }
     for (const n of await N.getPresentedNotificationsAsync())

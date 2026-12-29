@@ -1,4 +1,4 @@
-import { protect, reveal } from './browserCache';
+import { forgetKey, protect, reveal } from './browserCache';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   AESEncryptionKey,
@@ -59,6 +59,12 @@ export async function cache(owner: string, snapshot: Snapshot) {
       ).combined('base64')
     : await protect(id, raw);
   await AsyncStorage.setItem(id, data);
+}
+export async function forgetCache(owner: string) {
+  const id = cacheKey(owner);
+  await AsyncStorage.removeItem(id);
+  if (mobile) await SecureStore.deleteItemAsync(id);
+  else await forgetKey(id);
 }
 
 export function enqueue(snapshot: Snapshot, next: Data) {

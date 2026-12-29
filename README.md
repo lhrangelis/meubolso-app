@@ -51,6 +51,7 @@ Toque no sino do Início. Abra **Preferências**, desative **Nova despesa** e vo
 | Adicionar | Registrar receitas, despesas e transferências, criar recorrências, parcelar compras e organizar lançamentos por categorias e tags. |
 | Extrato | Filtrar pendências, reclassificar em lote, importar CSV ou OFX e exportar a seleção em CSV ou PDF. |
 | Dashboard | Comparar meses, projetar saldos, analisar gastos por tag e gerar relatórios por período ou ano. |
+| Calendário | Ver entradas, contas, faturas e prazos de metas por dia, com o menor saldo previsto do mês. |
 | Planejar | Definir limites por categoria, copiá-los para o próximo mês e acompanhar metas com prazo e histórico. |
 | Contas | Definir saldos iniciais, cadastrar cartões e acompanhar faturas, pagamentos parciais, estornos e antecipações. |
 | Open Finance | Vincular contas pelo Pluggy Passport, importar o histórico, conferir divergências e identificar transferências próprias no ambiente de desenvolvimento. |
@@ -69,6 +70,7 @@ Toque no sino do Início. Abra **Preferências**, desative **Nova despesa** e vo
 - **Acesso.** Entre por e-mail e senha ou pelo Google. O MeuBolso verifica a sessão ao abrir e oferece desbloqueio biométrico em aparelhos compatíveis.
 - **Saldo inicial.** Informe o saldo no início da data de referência, antes da primeira movimentação do dia. O valor pode ser negativo.
 - **Uso offline.** O primeiro acesso requer conexão. Depois, alterações de lançamentos podem aguardar envio na fila local. Confira a sincronização antes de limpar os dados do aplicativo. Cadastros e pagamentos de faturas exigem conexão.
+- **Exclusão de conta.** No fim do Início, apague o acesso e os dados em definitivo após confirmar sua identidade. Veja [o que é removido](docs/configuracao.md#exclusão-de-conta).
 - **Espaços compartilhados.** Cada pessoa escolhe quais saldos, limites de cartão ou tetos de categoria compartilhar para consulta. O histórico de movimentações permanece privado.
 
 <p align="center">

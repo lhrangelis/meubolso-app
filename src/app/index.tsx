@@ -1,3 +1,4 @@
+import { DeleteAccount } from '../delete-account';
 import { NotificationCenter } from '../notification-center';
 import { Insights } from '../scenarios';
 import { useState } from 'react';
@@ -162,14 +163,18 @@ export default function Home() {
         <LinkText label="Ver extrato" press={() => goStatement(month)} />
       </View>
       <List rows={rows.slice(0, 3)} />
+      <LinkText label="Abrir calendário" press={() => router.push('/calendario')} />
       {privateMode ? (
-        <View style={s.spread}>
-          <LinkText
-            label={refreshing ? 'Atualizando…' : 'Atualizar dados'}
-            press={() => void refresh()}
-          />
-          <LinkText label="Sair da conta" press={leave} />
-        </View>
+        <>
+          <View style={s.spread}>
+            <LinkText
+              label={refreshing ? 'Atualizando…' : 'Atualizar dados'}
+              press={() => void refresh()}
+            />
+            <LinkText label="Sair da conta" press={leave} />
+          </View>
+          <DeleteAccount />
+        </>
       ) : (
         <>
           <Text style={s.muted}>

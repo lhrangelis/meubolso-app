@@ -2,7 +2,7 @@
 
 [Documentação](../README.md) · [Build Android](../build-qa-android.md) · [Open Finance](../pluggy-supabase.md) · [Roteiro anterior](old/TESTES_PENDENTES_5_13.md)
 
-**Referência em 27/12/2026** · Branch `open-finance` · Android 1.0.0 (4), perfil `qa`. O titular ainda não testou o APK 4. Não há aceite físico desta versão.
+**Referência em 27/12/2026** · Integração da `open-finance` na `main` · Android 1.0.0 (4), perfil `qa`. Ainda não há aceite físico desta versão. Consulte o [roteiro por ambiente e prioridade](ROTEIRO.md).
 
 Comece por **P01 a P04**. Para cada caixa, registre aparelho, versão, horário, resultado e divergência na tabela final. Marque a caixa apenas com o resultado esperado observado. Se faltar equipamento, autorização ou um evento real, registre a dependência e deixe a caixa aberta.
 
@@ -69,6 +69,20 @@ Registre cada instituição separadamente. Compare Mercado Pago, Nubank e Santan
 - [ ] **R04 · Interface.** Confira logos das 15 instituições e a opção Outra, troca de tema, fontes grandes, tela estreita, leitor de tela, rolagem, teclado, botão Voltar e áreas seguras. Repita no Android e na web. Na prévia web de 390 × 844, o último “o” de **Demonstração** ficou sozinho na segunda linha do Início. Confira também em 412 × 892.
 - [ ] **R05 · iPhone físico.** Em build própria, repita acesso, Face ID, inatividade, fila offline, arquivos, compartilhamento e avisos locais com tela bloqueada. O push iOS depende de configuração APNs e validação separada.
 - [ ] **R06 · Ambiente novo.** Em clone limpo, execute a demonstração sem credenciais. Em homologação isolada, confira migrações, URLs dos agendamentos, isolamento por usuário, publicação das funções, cópia de segurança e restauração. Não execute contra dados pessoais.
+
+## 5. Adiados para a próxima build do Android
+
+**Adiado em 29/12/2026 pelo titular, sem prazo.** O APK 4 não contém a correção de cadastro e recuperação de senha. As Redirect URLs do Supabase já foram ajustadas, segundo o titular.
+
+**Ordem ao retomar** · Conclua P01 a P04 no APK 4 antes de atualizar. Depois gere a nova versão com `npx.cmd eas-cli@latest build --platform android --profile qa`, instale e siga com os casos abaixo. Use uma conta de QA.
+
+- [ ] **S01 · Cadastro pelo celular.** Crie uma conta e abra no mesmo aparelho o link de confirmação recebido por e-mail. Espere o retorno ao app, sem depender do PC, e a mensagem de e-mail confirmado.
+- [ ] **S02 · Recuperação pelo celular.** Peça a recuperação e abra o link no mesmo aparelho, com o app fechado e depois, com um novo pedido, em segundo plano. Defina a nova senha. Espere a rejeição da anterior, a entrada com a nova e os dados preservados.
+- [ ] **S03 · Link repetido ou expirado.** Abra de novo um link já usado e, em outro pedido, um link vencido. Espere um aviso claro, sem liberar a troca de senha, e a possibilidade de pedir outro link.
+- [ ] **S04 · Login Google na nova build.** Entre com o Google, cancele uma tentativa e repita. Parte desse código mudou junto com a correção.
+- [ ] **S05 · Novo destino do push.** Somente depois de P01 a P04, aplique `20261229120000_push_destino.sql` e cadastre a URL em `financas.push_target` na mesma sessão, conforme o [guia](../configuracao.md). Sem a URL, os envios falham. Repita P03 em seguida.
+
+- [ ] **S06 · Exclusão de conta.** Aplique `20261229150000_excluir_conta.sql` e use somente contas descartáveis, uma com senha e outra só com Google. Confira cancelamento, senha errada e escolha de outra conta Google. Repita o Google em aparelho sem biometria, porque o app não deve sair da conta ao abrir o navegador. Após excluir, espere a volta ao acesso, a recusa do login anterior e a ausência de avisos. Confirme que outra conta de QA continua intacta.
 
 ## Registro da execução
 

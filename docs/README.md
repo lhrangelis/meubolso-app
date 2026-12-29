@@ -16,6 +16,8 @@
 
 ## Testes e validação
 
+[Roteiro de pendências](qa/ROTEIRO.md) · Correção de interface, propostas de recursos, testes físicos no Android e testes gerais no BlueStacks.
+
 **[Checklist atual · Android 1.0.0 (4), web, iPhone e Open Finance](qa/TESTES_PENDENTES.md)** · 38 cenários agrupados por dependência. Comece por P01 a P04 para testar o push.
 
 [Registro histórico da fase 5.13](qa/old/TESTES_PENDENTES_5_13.md) · As instruções e o estado das conexões daquele levantamento pertencem à versão anterior.

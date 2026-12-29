@@ -1,4 +1,4 @@
-export type ExitReason = 'signOut' | 'inactivity';
+export type ExitReason = 'signOut' | 'inactivity' | 'deleted';
 
 // Android may emit the notification tap in the same frame as background.
 // Leave the native response intact if the session locks or unmounts.

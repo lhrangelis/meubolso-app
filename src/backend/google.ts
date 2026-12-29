@@ -22,7 +22,8 @@ export async function createProof() {
     challenge: digest.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''),
   };
 }
-export async function signInWithGoogle() {
+// Devolve a nova sessão sem trocar a que está em uso.
+export async function googleTokens(): Promise<Record<string, unknown> | string | null> {
   if (!client) throw Error();
   if (mobile && Constants.executionEnvironment === 'storeClient')
     return 'Para entrar com o Google, use a versão instalada do MeuBolso fora do Expo Go.';
@@ -61,8 +62,15 @@ export async function signInWithGoogle() {
     body: JSON.stringify({ auth_code: code, code_verifier: verifier }),
   });
   if (!response.ok) throw Error();
-  const { access_token, refresh_token } = await response.json();
-  const session = await client.auth.setSession({ access_token, refresh_token });
+  return response.json();
+}
+export async function signInWithGoogle() {
+  const tokens = await googleTokens();
+  if (!client || !tokens || typeof tokens === 'string') return tokens as string | null;
+  const session = await client.auth.setSession({
+    access_token: String(tokens.access_token),
+    refresh_token: String(tokens.refresh_token),
+  });
   if (session.error || !session.data.session) throw Error();
   return session.data.session;
 }

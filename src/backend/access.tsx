@@ -3,6 +3,7 @@ import type { ExitReason } from '../domain/notificationSetup';
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -22,6 +23,7 @@ import {
   unlock,
   webReturn,
 } from './client';
+import { AccountContext, forgetDevice } from './account';
 import { startInactivityTimer } from './inactivity';
 import { LedgerProvider } from '../state/ledger';
 import { Page, Card, ErrorText, LinkText } from '../shared';
@@ -368,6 +370,7 @@ export function Access({ children }: { children: ReactNode }) {
   >(client ? 'loading' : 'login');
   const renewTouch = useRef(() => {});
   const protectedDevice = useRef(false);
+  const held = useRef(false);
   const [resume, reconnect] =
     useState<Awaited<ReturnType<typeof restore>>>(null);
   const [error, show] = useState(
@@ -395,8 +398,14 @@ export function Access({ children }: { children: ReactNode }) {
         await stopAlerts(user, reason).catch(() =>
           show('Não foi possível cancelar os alertas.'),
         );
+      if (user && reason === 'deleted') {
+        greet('Conta excluída. Seus dados foram apagados do MeuBolso.');
+        await forgetDevice(user).catch(() =>
+          show('Não foi possível limpar os dados deste aparelho. Limpe os dados do aplicativo.'),
+        );
+      }
       const response = await client?.auth.signOut({ scope: 'local' });
-      if (response?.error) throw response.error;
+      if (response?.error && reason !== 'deleted') throw response.error;
     } catch {
       show(
         'Acesso local fechado. Não foi possível confirmar a saída no servidor. Confira a conexão.',
@@ -405,6 +414,15 @@ export function Access({ children }: { children: ReactNode }) {
       setMode('login');
     }
   }, [user]);
+  const account = useMemo(
+    () => ({
+      hold: (active: boolean) => {
+        held.current = active;
+      },
+      deleted: () => exit('deleted'),
+    }),
+    [exit],
+  );
   async function enter(session: Session) {
     try {
       protectedDevice.current = await enrolled();
@@ -540,7 +558,7 @@ export function Access({ children }: { children: ReactNode }) {
       }
     });
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'background') lock();
+      if (state === 'background' && (protectedDevice.current || !held.current)) lock();
       if (state === 'active') check();
     });
     renewTouch.current = renew;
@@ -569,6 +587,7 @@ export function Access({ children }: { children: ReactNode }) {
           cancel={() => exit()}
           demo={() => {
             show('');
+            greet('');
             setMode('demo');
           }}
           enter={enter}
@@ -615,7 +634,7 @@ export function Access({ children }: { children: ReactNode }) {
             else void exit();
           }}
         >
-          {children}
+          <AccountContext.Provider value={account}>{children}</AccountContext.Provider>
         </LedgerProvider>
       </View>
     </>

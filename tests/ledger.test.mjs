@@ -129,7 +129,7 @@ test('dashboard confere com o extrato e os saldos das contas', () => {
   );
   assert.equal(
     accounts.reduce((n, a) => n + balance(a, entries) - a.opening, 0),
-    totals(entries).result,
+    totals(entries.filter((e) => !e.pending)).result,
   );
   assert.equal(select(entries, current() - 6).length, 0);
 });
