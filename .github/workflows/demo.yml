@@ -28,6 +28,9 @@ jobs:
       - run: npm ci
       # Sem variáveis do Supabase, o site oferece somente a demonstração.
       - run: node scripts/demo-web.mjs
+        env:
+          EXPO_PUBLIC_LEGAL_NAME: ${{ vars.LEGAL_NAME }}
+          EXPO_PUBLIC_LEGAL_CONTACT: ${{ vars.LEGAL_CONTACT }}
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist

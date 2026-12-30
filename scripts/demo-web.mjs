@@ -31,3 +31,5 @@ const html = readFileSync('dist/index.html', 'utf8').replace(
 writeFileSync('dist/index.html', html);
 // O Pages usa 404.html ao recarregar uma rota interna, como /extrato.
 writeFileSync('dist/404.html', html);
+// Endereços públicos exigidos pelas lojas respondem sem erro 404.
+for (const page of ['privacidade', 'termos']) writeFileSync(`dist/${page}.html`, html);

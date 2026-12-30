@@ -8,9 +8,12 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { AppState, Text, TextInput, View, Pressable } from 'react-native';
+import { AppState, BackHandler, Text, TextInput, View, Pressable } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { addEventListener, getInitialURL } from 'expo-linking';
+import { usePathname } from 'expo-router';
+import { Legal, LegalLinks } from '../legal';
+import { legalDoc } from '../domain/legal';
 import { signInWithGoogle } from './google';
 import { emailBlocked, finishRecovery, firstUse, sendRecovery, signUp } from './email';
 import { readEmailReturn } from '../domain/email-link';
@@ -86,6 +89,16 @@ function SignIn({
   const [busy, wait] = useState(false),
     [message, show] = useState(''),
     [info, notify] = useState(welcome);
+  const path = usePathname();
+  const [doc, read] = useState(recovery ? null : legalDoc(path));
+  useEffect(() => {
+    if (!doc || !mobile) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      read(null);
+      return true;
+    });
+    return () => sub.remove();
+  }, [doc]);
   const create = step === 'create',
     forgot = step === 'forgot';
   function change(next: typeof step) {
@@ -175,6 +188,19 @@ function SignIn({
     }
   }
   if (busy && step === 'login' && !recovery) return <LoadingScreen />;
+  if (doc)
+    return (
+      <Legal
+        doc={doc}
+        open={read}
+        close={() => {
+          // Quem abriu o endereço direto volta à tela inicial do site.
+          if (!mobile && legalDoc(path))
+            window.location.replace(window.location.pathname.replace(/(privacidade|termos)(\.html)?\/?$/, ''));
+          else read(null);
+        }}
+      />
+    );
   return (
     <Page accessPage>
       <Brand badge="Acesso pessoal" />
@@ -269,6 +295,12 @@ function SignIn({
               </View>
             </>
           )}
+          {create && (
+            <Text style={s.muted}>
+              Ao confirmar o cadastro, você declara ter 18 anos ou mais e concorda com os Termos de Uso. Leia
+              também a Política de Privacidade.
+            </Text>
+          )}
           <ErrorText text={message} />
           {!!info && <Text style={s.muted}>{info}</Text>}
           <Button
@@ -310,6 +342,11 @@ function SignIn({
               </Svg>
               <Text style={[s.body, { color: color.ink }]}>Entrar com o Google</Text>
             </Pressable>
+          )}
+          {!recovery && step === 'login' && (
+            <Text style={s.muted}>
+              No primeiro acesso com o Google, você declara ter 18 anos ou mais e concorda com os Termos de Uso.
+            </Text>
           )}
           {!busy &&
             (recovery ? (
@@ -358,6 +395,7 @@ function SignIn({
           <Icon name="right" tint={color.brand} />
         </Pressable>
       )}
+      {!recovery && !busy && <LegalLinks open={read} />}
     </Page>
   );
 }

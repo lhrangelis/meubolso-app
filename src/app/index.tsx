@@ -1,4 +1,5 @@
 import { DeleteAccount } from '../delete-account';
+import { LegalLinks } from '../legal';
 import { NotificationCenter } from '../notification-center';
 import { Insights } from '../scenarios';
 import { useState } from 'react';
@@ -209,6 +210,7 @@ export default function Home() {
           <LinkText label="Voltar ao acesso" press={leave} />
         </>
       )}
+      <LegalLinks open={(doc) => router.push(`/${doc}`)} />
     </Page>
   );
 }

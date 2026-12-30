@@ -37,6 +37,7 @@ O componente de acesso seleciona o modo antes de montar a navegação. A troca d
 | [state/ledger.tsx](../src/state/ledger.tsx) | Estado compartilhado, carregamento, gravação e tratamento de conflitos. |
 | [backend/access.tsx](../src/backend/access.tsx) e [client.ts](../src/backend/client.ts) | Cadastro, login, recuperação, bloqueio local e sessão. |
 | [delete-account.tsx](../src/delete-account.tsx) e [backend/account.ts](../src/backend/account.ts) | Confirmação de identidade, exclusão da conta e limpeza do aparelho. |
+| [domain/legal.ts](../src/domain/legal.ts) e [legal.tsx](../src/legal.tsx) | Textos da Política de Privacidade e dos Termos de Uso, exibidos em `/privacidade` e `/termos`, com ou sem login. |
 | [backend/google.ts](../src/backend/google.ts) | Acesso com Google e retorno da autorização ao aplicativo. |
 | [notification-center.tsx](../src/notification-center.tsx) e [notifications.ts](../src/domain/notifications.ts) | Eventos calculados no dispositivo, contador, filtros e preferências individuais. |
 | [pluggy-alerts.tsx](../src/pluggy-alerts.tsx) e [alerts.native.tsx](../src/alerts.native.tsx) | Leitura dos avisos bancários, agenda local, cadastro remoto e abertura após autenticação. |

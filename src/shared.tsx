@@ -35,7 +35,7 @@ export function Page({
 }: {
   title?: string;
   children: ReactNode;
-  back?: boolean;
+  back?: boolean | (() => void);
   allowRefresh?: boolean;
   accessPage?: boolean;
   from?: string;
@@ -128,7 +128,7 @@ export function Page({
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel="Voltar"
-                    onPress={closePage}
+                    onPress={typeof back === 'function' ? back : closePage}
                     hitSlop={10}
                   >
                     <Icon name="back" />

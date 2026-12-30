@@ -71,6 +71,7 @@ Toque no sino do Início. Abra **Preferências**, desative **Nova despesa** e vo
 - **Saldo inicial.** Informe o saldo no início da data de referência, antes da primeira movimentação do dia. O valor pode ser negativo.
 - **Uso offline.** O primeiro acesso requer conexão. Depois, alterações de lançamentos podem aguardar envio na fila local. Confira a sincronização antes de limpar os dados do aplicativo. Cadastros e pagamentos de faturas exigem conexão.
 - **Exclusão de conta.** No fim do Início, apague o acesso e os dados em definitivo após confirmar sua identidade. Veja [o que é removido](docs/configuracao.md#exclusão-de-conta).
+- **Privacidade e termos.** Consulte os dois textos na tela de acesso ou no fim do Início. Quem instala o projeto informa o [próprio nome e contato](docs/configuracao.md#privacidade-e-termos).
 - **Espaços compartilhados.** Cada pessoa escolhe quais saldos, limites de cartão ou tetos de categoria compartilhar para consulta. O histórico de movimentações permanece privado.
 
 <p align="center">

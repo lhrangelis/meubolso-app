@@ -71,6 +71,14 @@ No Início da conta pessoal, **Excluir conta** pede a palavra EXCLUIR e uma nova
 - **O que permanece.** Backups e logs do Supabase seguem a retenção do projeto. A autorização na Pluggy deve ser revogada por lá. Se a conta excluída era a do titular configurado, remova também `PLUGGY_OWNER_ID` e os itens das variáveis das funções. Outros aparelhos mantêm a cópia local cifrada até a limpeza dos dados do app.
 - **Projeto compartilhado.** O acesso apagado é o do projeto Supabase inteiro. Não use o mesmo projeto para outros aplicativos.
 
+## Privacidade e termos
+
+Os textos ficam em [src/domain/legal.ts](../src/domain/legal.ts) e valem para a instalação de quem os publica. Defina `EXPO_PUBLIC_LEGAL_NAME` e `EXPO_PUBLIC_LEGAL_CONTACT` no `.env.local` e no ambiente do EAS. Esses valores são públicos e aparecem no app. Sem eles, as telas mostram **Versão preliminar**.
+
+Na demonstração do GitHub Pages, cadastre `LEGAL_NAME` e `LEGAL_CONTACT` em **Settings → Secrets and variables → Actions → Variables**. Os endereços `/privacidade` e `/termos` podem ser informados às lojas.
+
+Ao mudar os dados coletados, os serviços usados ou os prazos, atualize o texto e a data. Peça uma revisão jurídica antes de distribuir o app ao público.
+
 ## Atualizar a partir da Fase 4
 
 As duas primeiras migrações foram renomeadas para coincidir com as versões do projeto original. Se o banco já contém a estrutura da Fase 4, confira o histórico e aplique somente a terceira migração se ausente. Não recrie as tabelas. O aplicativo anterior não persiste os novos campos. Atualize os clientes antes de testar mudanças simultâneas.
