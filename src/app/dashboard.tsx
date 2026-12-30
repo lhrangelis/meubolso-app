@@ -1,11 +1,11 @@
 import { useLocalSearchParams } from 'expo-router';
-import { Overview } from '../overview';
+import { Overview } from '@/features/analysis/overview';
 import { useState } from 'react';
 import { View, Pressable, Text } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
-import { useTheme } from '../theme';
-import { Icon } from '../ui';
-import { Comparison, Balances } from '../insights';
+import { useTheme } from '@/state/theme';
+import { Icon } from '@/components/ui';
+import { Comparison, Balances } from '@/features/analysis/insights';
 import {
   Choices,
   AccountPicker,
@@ -13,8 +13,8 @@ import {
   Card,
   Period,
   goStatement,
-} from '../shared';
-import { useLedger } from '../state/ledger';
+} from '@/components/shared';
+import { useLedger } from '@/state/ledger';
 import {
   periodInsights,
   byCategory,
@@ -23,7 +23,7 @@ import {
   monthName,
   totals,
   type Category,
-} from '../domain/ledger';
+} from '@/domain/ledger';
 
 const palette: Record<Category, string> = {
   Moradia: '#087F68',

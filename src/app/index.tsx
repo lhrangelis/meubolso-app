@@ -1,14 +1,14 @@
-import { DeleteAccount } from '../delete-account';
-import { LegalLinks } from '../legal';
-import { NotificationCenter } from '../notification-center';
-import { Insights } from '../scenarios';
+import { DeleteAccount } from '@/features/auth/delete-account';
+import { LegalLinks } from '@/features/legal/legal';
+import { NotificationCenter } from '@/features/notifications/notification-center';
+import { Insights } from '@/features/analysis/scenarios';
 import { useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { router } from 'expo-router';
 import Svg, { Path } from 'react-native-svg';
-import { useTheme } from '../theme';
-import { Brand, Icon, Action } from '../ui';
-import { Page, Card, List, LinkText, Bar, goStatement } from '../shared';
+import { useTheme } from '@/state/theme';
+import { Brand, Icon, Action } from '@/components/ui';
+import { Page, Card, List, LinkText, Bar, goStatement } from '@/components/shared';
 import {
   budgetPercent,
   current,
@@ -17,9 +17,9 @@ import {
   select,
   totals,
   sample,
-} from '../domain/ledger';
-import { useLedger } from '../state/ledger';
-import { useTour } from '../tour';
+} from '@/domain/ledger';
+import { useLedger } from '@/state/ledger';
+import { useTour } from '@/features/onboarding/tour';
 function Ribbon() {
   const { color } = useTheme();
 

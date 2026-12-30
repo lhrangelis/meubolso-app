@@ -1,5 +1,5 @@
-import { Pdf } from '../reports';
-import { Files } from '../files';
+import { Pdf } from '@/features/analysis/reports';
+import { Files } from '@/features/entries/files';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
@@ -11,8 +11,8 @@ import {
   dueTime,
   overdue,
   totals,
-} from '../domain/ledger';
-import { useLedger } from '../state/ledger';
+} from '@/domain/ledger';
+import { useLedger } from '@/state/ledger';
 import {
   Page,
   Input,
@@ -21,8 +21,8 @@ import {
   Period,
   List,
   LinkText,
-} from '../shared';
-import { useTheme } from '../theme';
+} from '@/components/shared';
+import { useTheme } from '@/state/theme';
 
 export default function Statement() {
   const { s } = useTheme();

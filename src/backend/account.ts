@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { deleteWith, passwordProof, type Outcome, type Send } from '../domain/account-deletion';
+import { deleteWith, passwordProof, type Outcome, type Send } from '@/domain/account-deletion';
 import { authHeaders, authUrl, client } from './client';
 import { googleTokens } from './google';
 import { forgetCache } from './offline';

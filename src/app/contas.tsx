@@ -1,7 +1,7 @@
-import { Spaces } from '../spaces';
-import { PluggyCheck } from '../pluggy-check';
-import { useBankSync } from '../pluggy-alerts';
-import { CreditPanel } from '../credit';
+import { Spaces } from '@/features/accounts/spaces';
+import { PluggyCheck } from '@/features/open-finance/pluggy-check';
+import { useBankSync } from '@/features/open-finance/pluggy-alerts';
+import { CreditPanel } from '@/features/accounts/credit';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 import {
@@ -13,10 +13,10 @@ import {
   LinkText,
   ErrorText,
   goStatement,
-} from '../shared';
-import { useTheme } from '../theme';
-import { Action } from '../ui';
-import { BankChoices, BankLogo, hasLogo } from '../banks';
+} from '@/components/shared';
+import { useTheme } from '@/state/theme';
+import { Action } from '@/components/ui';
+import { BankChoices, BankLogo, hasLogo } from '@/components/banks';
 import {
   balance,
   decimal,
@@ -27,8 +27,8 @@ import {
   parseDate,
   current,
   type Account,
-} from '../domain/ledger';
-import { useLedger } from '../state/ledger';
+} from '@/domain/ledger';
+import { useLedger } from '@/state/ledger';
 export default function Accounts() {
   const { s, color, accent } = useTheme();
 

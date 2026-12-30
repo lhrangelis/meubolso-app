@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { Card, LinkText, Page, Period } from '../shared';
-import { useTheme } from '../theme';
-import { useLedger } from '../state/ledger';
-import { financialCalendar, type CalendarDay, type CalendarEvent } from '../domain/calendar';
-import { calendarDay, current, dateText, dueTime, localTime, monthOf } from '../domain/ledger';
+import { Card, LinkText, Page, Period } from '@/components/shared';
+import { useTheme } from '@/state/theme';
+import { useLedger } from '@/state/ledger';
+import { financialCalendar, type CalendarDay, type CalendarEvent } from '@/domain/calendar';
+import { calendarDay, current, dateText, dueTime, localTime, monthOf } from '@/domain/ledger';
 
 const week = [
   ['D', 'domingo'], ['S', 'segunda-feira'], ['T', 'terça-feira'], ['Q', 'quarta-feira'],

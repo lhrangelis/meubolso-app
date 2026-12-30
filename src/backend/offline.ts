@@ -10,9 +10,9 @@ import {
 import * as SecureStore from 'expo-secure-store';
 import { client, mobile } from './client';
 import type { Snapshot } from './storage';
-import { flushQueue, queueEntries, type Data } from '../domain/ledger';
+import { flushQueue, queueEntries, type Data } from '@/domain/ledger';
 
-export type { Mutation } from '../domain/ledger';
+export type { Mutation } from '@/domain/ledger';
 function cacheKey(owner: string) {
   if (!owner) throw Error('session');
   return (

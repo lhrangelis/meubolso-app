@@ -1,12 +1,12 @@
-import { Simulation } from '../scenarios';
-import { Labels } from '../labels';
-import { RememberRule, changeRule } from '../pluggy-rules';
-import { validRule } from '../domain/bank-rules';
-import { CategoryEditor } from '../category-editor';
+import { Simulation } from '@/features/analysis/scenarios';
+import { Labels } from '@/features/entries/labels';
+import { RememberRule, changeRule } from '@/features/open-finance/pluggy-rules';
+import { validRule } from '@/domain/bank-rules';
+import { CategoryEditor } from '@/features/entries/category-editor';
 import { useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import { useLedger } from '../state/ledger';
+import { useLedger } from '@/state/ledger';
 import {
   closedInvoiceMessage,
   available,
@@ -20,9 +20,9 @@ import {
   parseDate,
   type Kind,
   type Category,
-} from '../domain/ledger';
-import { useTheme } from '../theme';
-import { Action } from '../ui';
+} from '@/domain/ledger';
+import { useTheme } from '@/state/theme';
+import { Action } from '@/components/ui';
 import {
   Page,
   AccountPicker,
@@ -31,7 +31,7 @@ import {
   Input,
   ErrorText,
   closePage,
-} from '../shared';
+} from '@/components/shared';
 export default function Transaction() {
   const { s } = useTheme();
 

@@ -11,11 +11,11 @@ import {
   ErrorText,
   LinkText,
   goStatement,
-} from '../shared';
-import { useTheme } from '../theme';
+} from '@/components/shared';
+import { useTheme } from '@/state/theme';
 import { router } from 'expo-router';
-import { Action } from '../ui';
-import { useLedger } from '../state/ledger';
+import { Action } from '@/components/ui';
+import { useLedger } from '@/state/ledger';
 import {
   suggested,
   threshold,
@@ -34,7 +34,7 @@ import {
   budgetPercent,
   type Category,
   type Goal,
-} from '../domain/ledger';
+} from '@/domain/ledger';
 
 export default function Planning() {
   const { s, color } = useTheme();

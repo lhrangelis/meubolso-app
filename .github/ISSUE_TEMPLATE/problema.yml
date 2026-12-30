@@ -1,0 +1,28 @@
+name: Relatar um problema
+description: Algo não funciona como deveria
+title: 'fix: '
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Não inclua senhas, tokens, dados bancários nem capturas com valores reais.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Como reproduzir
+      placeholder: Liste os passos em ordem.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: O que aconteceu e o que você esperava
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Ambiente
+      placeholder: Demonstração web no Chrome, Android 15, iPhone...
+    validations:
+      required: true

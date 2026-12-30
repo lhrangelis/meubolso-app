@@ -1,7 +1,7 @@
 import { client } from './client';
-import { calendarDay } from '../domain/ledger';
-import { combineTransfers } from '../domain/bank-transfers';
-import type { Account, Budget, Data, Entry, Goal } from '../domain/ledger';
+import { calendarDay } from '@/domain/ledger';
+import { combineTransfers } from '@/domain/bank-transfers';
+import type { Account, Budget, Data, Entry, Goal } from '@/domain/ledger';
 
 type Remote = {
   pairs?: Record<string, string>;

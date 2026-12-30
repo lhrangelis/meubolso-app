@@ -15,11 +15,11 @@ import {
   money,
   balance,
   type Data,
-} from '../domain/ledger';
-import { cache, restoreCache, enqueue, flush } from '../backend/offline';
-import { loadData, persist, type Snapshot } from '../backend/storage';
-import { useTheme } from '../theme';
-import { LoadingScreen } from '../ui';
+} from '@/domain/ledger';
+import { cache, restoreCache, enqueue, flush } from '@/backend/offline';
+import { loadData, persist, type Snapshot } from '@/backend/storage';
+import { useTheme } from './theme';
+import { LoadingScreen } from '@/components/ui';
 
 function useStore(
   privateMode: boolean,
@@ -230,7 +230,7 @@ function useStore(
     tags:
       data.tags ??
       [...categoryNames, ...data.custom].map(
-        (name): import('../domain/ledger').Tag => ({ name, kind: 'Despesa' }),
+        (name): import('@/domain/ledger').Tag => ({ name, kind: 'Despesa' }),
       ),
     categoryNames: data.tags
       ?.filter((t) => t.kind === 'Despesa' && !t.archived)

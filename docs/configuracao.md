@@ -8,8 +8,8 @@ Use Node.js 24 com npm e execute `npm.cmd ci` na raiz do repositório. O arquivo
 
 | Comando no Windows | Uso |
 | --- | --- |
-| `npm.cmd run preview` ou [Previa.cmd](../Previa.cmd) | Servidor web local na porta 3000. |
-| `npm.cmd start` ou [Iniciar.cmd](../Iniciar.cmd) | Servidor de desenvolvimento para a rede local com QR Code. |
+| `npm.cmd run preview` ou [Previa.cmd](../scripts/Previa.cmd) | Servidor web local na porta 3000. |
+| `npm.cmd start` ou [Iniciar.cmd](../scripts/Iniciar.cmd) | Servidor de desenvolvimento para a rede local com QR Code. |
 | `Ctrl+C` no terminal correspondente | Encerrar o servidor. |
 
 ## Habilitar o modo pessoal em uma nova instalação
@@ -89,13 +89,13 @@ As duas primeiras migrações foram renomeadas para coincidir com as versões do
 
 1. Em **Configurações → Sobre o dispositivo → Informações do software**, confirme o modelo e a versão do Android. O [Expo SDK 58](https://docs.expo.dev/versions/v58.0.0/) exige Android 7.0 ou posterior. Confira também se a Play Store oferece o [Expo Go compatível com o SDK 58](https://expo.dev/go?device=true&platform=android&sdkVersion=58) para aquele aparelho.
 2. Conecte o Android e o computador à mesma rede Wi-Fi privada. Em aparelhos que deixaram de receber atualizações de segurança, use somente a demonstração com dados fictícios.
-3. No Windows, com as dependências já instaladas, abra **Iniciar.cmd** na pasta do projeto. Aceite uma porta alternativa se a padrão estiver ocupada. A prévia web local iniciada com **Previa.cmd** é exclusiva do PC.
+3. No Windows, com as dependências já instaladas, abra **scripts/Iniciar.cmd**. Aceite uma porta alternativa se a padrão estiver ocupada. A prévia web local iniciada com **scripts/Previa.cmd** é exclusiva do PC.
 4. No Expo Go, abra o leitor de QR Code, permita o acesso à câmera e leia o código do terminal no Windows. Deixe o terminal aberto. O primeiro carregamento pode demorar enquanto o Metro prepara o aplicativo.
 5. Toque em **Explorar demonstração**. Em **Início**, use **Reiniciar demonstração → Começar só com R$ 1.000**. Adicione uma despesa de R$ 45,00 com a data de hoje. O saldo deve cair para R$ 955,00 e o Extrato deve exibir a conta e a despesa.
 6. Crie uma conta de saldo zero com referência em hoje. Transfira R$ 100,00 para ela, também com a data de hoje. Confira R$ 855,00 na origem, R$ 100,00 no destino e R$ 955,00 no consolidado. O Dashboard deve manter R$ 45,00 de despesas.
 7. Para terminar, pressione **Ctrl+C** no terminal que iniciou o Expo. O teste com Expo Go usa o servidor do PC. Uma instalação independente exige uma build Android.
 
-Se o QR Code não funcionar, verifique se os dois dispositivos podem se comunicar na rede e se o firewall permite o Node.js apenas na rede privada confiável. No terminal aberto na pasta do projeto, tente `npx.cmd expo start --go --lan --port 8082`. Leia o novo código. Consulte o [guia de conexão do Expo](https://docs.expo.dev/get-started/start-developing/) e o [roteiro de testes](testes.md).
+Se o QR Code não funcionar, verifique se os dois dispositivos podem se comunicar na rede e se o firewall permite o Node.js apenas na rede privada confiável. No terminal aberto na pasta do projeto, tente `npx.cmd expo start --go --lan --port 8082`. Leia o novo código. Consulte o [guia de conexão do Expo](https://docs.expo.dev/get-started/start-developing/) e o [roteiro de testes](qa/testes-por-fase.md).
 
 ### Orientações gerais para as duas plataformas
 
@@ -118,12 +118,12 @@ Se o QR Code não funcionar, verifique se os dois dispositivos podem se comunica
 
 ## Integrações opcionais
 
-- [Google](LOGIN_GOOGLE.md) usa o navegador para autenticar o usuário e retornar ao app. Preserve os endereços de recuperação de senha.
-- [Pluggy Passport](pluggy-supabase.md) exige as funções `pluggy-check` e `pluggy-sync` e a configuração do titular no servidor. O painel de gestão está disponível em desenvolvimento.
-- [Push no Android](build-qa-android.md) exige o cadastro do app no Firebase, o arquivo local `google-services.json`, FCM V1 no EAS e a função `meubolso-push`. O arquivo de configuração não acompanha o clone. A demonstração web não precisa dele.
+- [Google](integracoes/login-google.md) usa o navegador para autenticar o usuário e retornar ao app. Preserve os endereços de recuperação de senha.
+- [Pluggy Passport](integracoes/pluggy-supabase.md) exige as funções `pluggy-check` e `pluggy-sync` e a configuração do titular no servidor. O painel de gestão está disponível em desenvolvimento.
+- [Push no Android](qa/build-android.md) exige o cadastro do app no Firebase, o arquivo local `google-services.json`, FCM V1 no EAS e a função `meubolso-push`. O arquivo de configuração não acompanha o clone. A demonstração web não precisa dele.
 
 ## Atualizar uma instalação existente
 
-O ambiente de desenvolvimento já está preparado para [QA com usuários fictícios](supabase-qa.md). Em outros ambientes, confira backup e histórico antes de atualizar. Aplique apenas as versões pendentes em ordem e atualize os clientes antes de gravar. Se os scripts de cartões, fluxo local ou espaços foram aplicados com nomes antigos, compare o conteúdo e reconcilie o histórico antes de qualquer aplicação.
+O ambiente de desenvolvimento já está preparado para [QA com usuários fictícios](qa/ambiente-supabase.md). Em outros ambientes, confira backup e histórico antes de atualizar. Aplique apenas as versões pendentes em ordem e atualize os clientes antes de gravar. Se os scripts de cartões, fluxo local ou espaços foram aplicados com nomes antigos, compare o conteúdo e reconcilie o histórico antes de qualquer aplicação.
 
 Execute `npm.cmd ci` e depois `npm.cmd run preview`. Para celulares, use `npm.cmd start`. Verifique o retorno do seletor de documentos com o bloqueio biométrico ativo.

@@ -31,16 +31,17 @@ O componente de acesso seleciona o modo antes de montar a navegação. A troca d
 | Código | Responsabilidade |
 | --- | --- |
 | [src/app](../src/app) | Rotas, navegação e formulários. A rota `despesa.tsx` atende aos três tipos de operação. |
-| [ui.tsx](../src/ui.tsx) e [shared.tsx](../src/shared.tsx) | Paleta, ícones, componentes, filtros e listas reutilizáveis. |
+| [src/features](../src/features) | Componentes e lógica agrupados por funcionalidade. |
+| [ui.tsx](../src/components/ui.tsx) e [shared.tsx](../src/components/shared.tsx) | Paleta, ícones, componentes, filtros e listas reutilizáveis. |
 | [domain/ledger.ts](../src/domain/ledger.ts) | Dinheiro, datas, saldos, agregações e amostra de seis meses. |
 | [domain/calendar.ts](../src/domain/calendar.ts) | Eventos por dia e saldo diário realizado ou previsto. Faturas somam pelo vencimento e atrasos entram na previsão a partir de hoje. |
 | [state/ledger.tsx](../src/state/ledger.tsx) | Estado compartilhado, carregamento, gravação e tratamento de conflitos. |
-| [backend/access.tsx](../src/backend/access.tsx) e [client.ts](../src/backend/client.ts) | Cadastro, login, recuperação, bloqueio local e sessão. |
-| [delete-account.tsx](../src/delete-account.tsx) e [backend/account.ts](../src/backend/account.ts) | Confirmação de identidade, exclusão da conta e limpeza do aparelho. |
-| [domain/legal.ts](../src/domain/legal.ts) e [legal.tsx](../src/legal.tsx) | Textos da Política de Privacidade e dos Termos de Uso, exibidos em `/privacidade` e `/termos`, com ou sem login. |
+| [auth/access.tsx](../src/features/auth/access.tsx) e [client.ts](../src/backend/client.ts) | Cadastro, login, recuperação, bloqueio local e sessão. |
+| [delete-account.tsx](../src/features/auth/delete-account.tsx) e [backend/account.ts](../src/backend/account.ts) | Confirmação de identidade, exclusão da conta e limpeza do aparelho. |
+| [domain/legal.ts](../src/domain/legal.ts) e [legal.tsx](../src/features/legal/legal.tsx) | Textos da Política de Privacidade e dos Termos de Uso, exibidos em `/privacidade` e `/termos`, com ou sem login. |
 | [backend/google.ts](../src/backend/google.ts) | Acesso com Google e retorno da autorização ao aplicativo. |
-| [notification-center.tsx](../src/notification-center.tsx) e [notifications.ts](../src/domain/notifications.ts) | Eventos calculados no dispositivo, contador, filtros e preferências individuais. |
-| [pluggy-alerts.tsx](../src/pluggy-alerts.tsx) e [alerts.native.tsx](../src/alerts.native.tsx) | Leitura dos avisos bancários, agenda local, cadastro remoto e abertura após autenticação. |
+| [notification-center.tsx](../src/features/notifications/notification-center.tsx) e [notifications.ts](../src/domain/notifications.ts) | Eventos calculados no dispositivo, contador, filtros e preferências individuais. |
+| [pluggy-alerts.tsx](../src/features/open-finance/pluggy-alerts.tsx) e [alerts.native.tsx](../src/features/notifications/alerts.native.tsx) | Leitura dos avisos bancários, agenda local, cadastro remoto e abertura após autenticação. |
 | [Funções do servidor](../supabase/functions) | Validação do vínculo, consulta à Pluggy, processamento da agenda e envio pelo Expo. |
 | [backend/storage.ts](../src/backend/storage.ts) | Conversão entre tipos do aplicativo e do banco e envio das alterações. |
 
@@ -101,7 +102,7 @@ O [temporizador de inatividade](../src/backend/inactivity.ts) existe apenas enqu
 
 O ícone de olho reduz a exposição de valores nas telas de consulta. Ele não substitui o bloqueio do dispositivo. O projeto está em validação pessoal, sem sincronização bancária ou armazenamento financeiro offline.
 
-## Evolução local da branch features
+## Contratos dos recursos financeiros
 
 A quarta migração estende a leitura e mantém as assinaturas anteriores. As funções usam os privilégios do usuário e o titular da sessão. A nova tabela cards adota RLS e chave composta por titular e id.
 

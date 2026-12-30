@@ -1,11 +1,11 @@
-import { Listener } from '../alerts';
+import { Listener } from '@/features/notifications/alerts';
 import { router, Stack, usePathname } from 'expo-router';
-import { ThemeProvider, useTheme } from '../theme';
+import { ThemeProvider, useTheme } from '@/state/theme';
 import { View, Text, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Access } from '../backend/access';
-import { Icon } from '../ui';
-import { Tour, TourProvider } from '../tour';
+import { Access } from '@/features/auth/access';
+import { Icon } from '@/components/ui';
+import { Tour, TourProvider } from '@/features/onboarding/tour';
 
 const links = [
   ['/', 'home', 'Início'],

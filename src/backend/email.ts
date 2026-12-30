@@ -3,7 +3,7 @@ import * as SecureStore from 'expo-secure-store';
 import type { Session } from '@supabase/supabase-js';
 import { authHeaders, authUrl, client, mobile, tokenKey } from './client';
 import { createProof } from './google';
-import { emailPath, redeemRecovery, requestRecovery } from '../domain/email-link';
+import { emailPath, redeemRecovery, requestRecovery } from '@/domain/email-link';
 
 const options = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
 const pending = tokenKey + '.recovery',

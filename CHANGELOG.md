@@ -76,7 +76,7 @@ A aba **Análises** também ganhou um relatório anual e a opção de salvar o p
   <img src="docs/telas/open-finance/Preferencias.png" width="31%" alt="Preferências de avisos e limite de saldo baixo" />
 </p>
 
-O sino do Início reúne os avisos financeiros e bancários. Em **Preferências**, o usuário escolhe quais alertas receber e define o limite de saldo baixo. Veja também o [seletor de bancos](README.md#conta-pessoal-e-sincronização).
+O sino do Início reúne os avisos financeiros e bancários. Em **Preferências**, o usuário escolhe quais alertas receber e define o limite de saldo baixo. Veja também o [seletor de bancos](docs/guia-de-uso.md#conta-pessoal-e-sincronização).
 
 ## Linha do tempo
 
@@ -122,7 +122,7 @@ As notas abaixo detalham as fases da mais recente para a mais antiga.
 - Conexão pelo Passport no painel de desenvolvimento. A primeira carga de até 90 dias e a agenda começam ao confirmar o vínculo. A reconexão com histórico preserva as referências bancárias.
 - Central no sino do Início com contador, filtro de Open Finance e preferências individuais. Avisos de Pix, despesas, orçamento, saldo baixo, metas, resumo mensal e alta de cobranças recorrentes.
 - Envio remoto opcional para calendário e avisos bancários no Android. O servidor consulta recibos do Expo. O bloqueio automático preserva os agendamentos e a saída explícita solicita cancelamento.
-- [Validação pendente](docs/qa/TESTES_PENDENTES.md) da entrega física, do primeiro vínculo com dados novos e dos fluxos em múltiplos aparelhos.
+- [Validação pendente](docs/qa/testes-pendentes.md) da entrega física, do primeiro vínculo com dados novos e dos fluxos em múltiplos aparelhos.
 
 ## Fases 5.2 a 5.13
 
@@ -130,38 +130,38 @@ As notas abaixo detalham as fases da mais recente para a mais antiga.
 
 | Fase | O que mudou |
 | --- | --- |
-| [5.2](docs/pluggy-poc.md) | Primeira leitura do Mercado Pago no Windows, isolada do aplicativo. |
-| [5.3](docs/pluggy-supabase.md#fase-53--verificação-pessoal-no-supabase) | Verificação da conexão pelo Supabase com acesso restrito ao titular. |
-| [5.4](docs/pluggy-supabase.md#fase-54--contas-e-saldos) | Consulta de contas e saldos antes de criar ou vincular uma conta. |
-| [5.5](docs/pluggy-supabase.md#fase-55--primeira-importação-do-extrato) | Importação de até 90 dias de movimentos efetivados, com revisão de coincidências e cálculo do saldo inicial. |
-| [5.5.1](docs/pluggy-supabase.md#fase-551--revisar-categorias-antes-da-importação) | Revisão das sugestões de categoria antes da confirmação. |
-| [5.6](docs/pluggy-supabase.md#fase-56--sincronização-automática) | Agendamento de consultas no servidor, com pausa e retomada por conta. |
-| [Webhook opcional](docs/pluggy-supabase.md#webhook-opcional) | Eventos assinados da Pluggy antecipam a consulta das contas ativas da conexão. |
-| [5.7.1](docs/pluggy-supabase.md#fase-571--painel-de-open-finance) | Painel com a última tentativa, a próxima consulta e o teste de webhook assinado. |
-| [5.7.2 a 5.7.4](docs/pluggy-supabase.md#fases-572-a-574--gestão-da-conexão) | Histórico de sincronizações, consulta do consentimento e desvinculação com opção de manter os dados. |
-| [5.8](docs/pluggy-supabase.md#fase-58--transferências-próprias) | Associação das duas pontas de transferências entre contas próprias. |
-| [5.9](docs/pluggy-supabase.md#fase-59--regras-pessoais) | Regras pessoais de categorização por descrição. |
-| [5.10](docs/pluggy-supabase.md#fase-510--conciliação-bancária) | Conciliação do saldo e investigação de diferenças no extrato. |
-| [5.11](docs/pluggy-supabase.md#fase-511--múltiplas-instituições-no-passport) | Várias instituições no Passport, cada conta com agenda independente. |
-| [5.12](docs/pluggy-supabase.md#fase-512--avisos-do-open-finance) | Consulta dos últimos 30 avisos bancários do titular e controle de leitura. |
-| [5.13](docs/pluggy-supabase.md#fase-513--estabilidade-e-validação) | Adiamento durante a atualização da instituição, bloqueio de lotes incompletos e agrupamento de avisos repetidos por até 24 horas. |
+| [5.2](docs/integracoes/pluggy-poc.md) | Primeira leitura do Mercado Pago no Windows, isolada do aplicativo. |
+| [5.3](docs/integracoes/pluggy-supabase.md#fase-53--verificação-pessoal-no-supabase) | Verificação da conexão pelo Supabase com acesso restrito ao titular. |
+| [5.4](docs/integracoes/pluggy-supabase.md#fase-54--contas-e-saldos) | Consulta de contas e saldos antes de criar ou vincular uma conta. |
+| [5.5](docs/integracoes/pluggy-supabase.md#fase-55--primeira-importação-do-extrato) | Importação de até 90 dias de movimentos efetivados, com revisão de coincidências e cálculo do saldo inicial. |
+| [5.5.1](docs/integracoes/pluggy-supabase.md#fase-551--revisar-categorias-antes-da-importação) | Revisão das sugestões de categoria antes da confirmação. |
+| [5.6](docs/integracoes/pluggy-supabase.md#fase-56--sincronização-automática) | Agendamento de consultas no servidor, com pausa e retomada por conta. |
+| [Webhook opcional](docs/integracoes/pluggy-supabase.md#webhook-opcional) | Eventos assinados da Pluggy antecipam a consulta das contas ativas da conexão. |
+| [5.7.1](docs/integracoes/pluggy-supabase.md#fase-571--painel-de-open-finance) | Painel com a última tentativa, a próxima consulta e o teste de webhook assinado. |
+| [5.7.2 a 5.7.4](docs/integracoes/pluggy-supabase.md#fases-572-a-574--gestão-da-conexão) | Histórico de sincronizações, consulta do consentimento e desvinculação com opção de manter os dados. |
+| [5.8](docs/integracoes/pluggy-supabase.md#fase-58--transferências-próprias) | Associação das duas pontas de transferências entre contas próprias. |
+| [5.9](docs/integracoes/pluggy-supabase.md#fase-59--regras-pessoais) | Regras pessoais de categorização por descrição. |
+| [5.10](docs/integracoes/pluggy-supabase.md#fase-510--conciliação-bancária) | Conciliação do saldo e investigação de diferenças no extrato. |
+| [5.11](docs/integracoes/pluggy-supabase.md#fase-511--múltiplas-instituições-no-passport) | Várias instituições no Passport, cada conta com agenda independente. |
+| [5.12](docs/integracoes/pluggy-supabase.md#fase-512--avisos-do-open-finance) | Consulta dos últimos 30 avisos bancários do titular e controle de leitura. |
+| [5.13](docs/integracoes/pluggy-supabase.md#fase-513--estabilidade-e-validação) | Adiamento durante a atualização da instituição, bloqueio de lotes incompletos e agrupamento de avisos repetidos por até 24 horas. |
 
-A [configuração atual](docs/pluggy-supabase.md) inclui a importação automática no vínculo, introduzida em 27 de dezembro.
+A [configuração atual](docs/integracoes/pluggy-supabase.md) inclui a importação automática no vínculo, introduzida em 27 de dezembro.
 
 ## 24 de dezembro de 2026 · Fase 5.1
 
-- A versão reúne gestão de faturas, importação CSV e OFX, metas, relatórios, alertas e [lançamentos offline](docs/evolucao-local.md).
-- Após o [QA 04](docs/qa/old/QA_REPORT_04.md), a correção reforçou o bloqueio por inatividade. A tag `fase-5.1` aponta para o código do APK de QA, versão 1.0.0 (3).
-- O responsável pelo projeto concluiu os [testes no Android](docs/qa/old/CHECKLIST_ANDROID_0e72678.md) sem relatar problemas. Os 59 testes automatizados, o lint e a verificação de tipos passaram.
+- A versão reúne gestão de faturas, importação CSV e OFX, metas, relatórios, alertas e [lançamentos offline](docs/recursos.md).
+- Após o [QA 04](docs/qa/historico/rodada-04-relatorio.md), a correção reforçou o bloqueio por inatividade. A tag `fase-5.1` aponta para o código do APK de QA, versão 1.0.0 (3).
+- O responsável pelo projeto concluiu os [testes no Android](docs/qa/historico/rodada-04-reteste-android.md) sem relatar problemas. Os 59 testes automatizados, o lint e a verificação de tipos passaram.
 - O Supabase de desenvolvimento já tinha as sete migrações do repositório. A conferência encontrou políticas de segurança por linha ativadas nas 15 tabelas do esquema financeiro.
 
 ## 22 de dezembro de 2026 · Fase 5
 
-A [primeira rodada de evolução](docs/execucao/EXECUTION_LOG.md) trouxe contas e categorias personalizáveis, crédito e faturas, séries, arquivos, metas com histórico e análises. O modo escuro passou a guardar a preferência no aparelho ou navegador.
+A [primeira rodada de evolução](docs/historico/execucao-fase-5.md) trouxe contas e categorias personalizáveis, crédito e faturas, séries, arquivos, metas com histórico e análises. O modo escuro passou a guardar a preferência no aparelho ou navegador.
 
 ## 21 de dezembro de 2026 · Fase 4.1 revisada após testes no Android
 
-O responsável pelo projeto aprovou o reteste geral no Moto G6 Plus com Android 9 via Expo Go. O [registro de testes](docs/testes.md) separa esse resultado dos cenários ainda pendentes.
+O responsável pelo projeto aprovou o reteste geral no Moto G6 Plus com Android 9 via Expo Go. O [registro de testes](docs/qa/testes-por-fase.md) separa esse resultado dos cenários ainda pendentes.
 
 - Validação de nome obrigatório na meta, visibilidade de senha e acesso compacto à demonstração.
 - A aba atual preserva o conteúdo. Na conta pessoal, puxar para baixo nas consultas móveis atualiza os dados sem desmontar a tela.
@@ -198,7 +198,7 @@ O responsável pelo projeto aprovou o reteste geral no Moto G6 Plus com Android 
 - Persistência relacional de contas, movimentações, orçamentos e metas com políticas por titular. Gravação com controle de revisão.
 - Integração de armazenamento seguro e autenticação local para dispositivos compatíveis.
 - Validação manual na web de cadastro, recebimento de e-mail, login, nova sessão, persistência de despesa e exclusão.
-- [Registro dos testes e pendências](docs/testes.md).
+- [Registro dos testes e pendências](docs/qa/testes-por-fase.md).
 
 ## Fase 1 · Fundação e demonstração
 
