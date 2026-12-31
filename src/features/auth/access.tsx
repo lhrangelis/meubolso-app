@@ -56,6 +56,12 @@ function Button({
     </Pressable>
   );
 }
+// Apresentação exibida quando o app não tem um Supabase configurado, como no site.
+const highlights = [
+  ['home', 'Quanto dá para gastar por dia', 'Já desconta contas, faturas e metas.'],
+  ['bag', 'Simule antes de comprar', 'Veja o efeito das parcelas nos próximos meses.'],
+  ['target', 'Limites e metas', 'Acompanhe o orçamento de cada categoria.'],
+] as const;
 const expired =
   'Este link expirou ou já foi usado. Entre com sua senha ou solicite um novo em Esqueci a senha.';
 const confirmed = 'E-mail confirmado. Entre com sua senha.';
@@ -203,7 +209,7 @@ function SignIn({
     );
   return (
     <Page accessPage>
-      <Brand badge="Acesso pessoal" />
+      <Brand badge={client ? 'Acesso pessoal' : 'Demonstração'} />
       <View style={{ gap: 6 }}>
         <Text style={[s.title, { fontSize: 28 }]}>
           {recovery
@@ -212,11 +218,13 @@ function SignIn({
               ? 'Criar conta'
               : forgot
                 ? 'Recuperar acesso'
-                : 'Suas finanças'}
+                : client
+                  ? 'Suas finanças'
+                  : 'Planeje antes de gastar'}
         </Text>
         <Text style={s.muted}>
           {!client
-            ? 'Conheça o app com dados fictícios, sem cadastro. O acesso pessoal requer um projeto Supabase.'
+            ? 'O MeuBolso reúne contas, cartões e orçamento para mostrar quanto cabe no seu mês.'
             : recovery
               ? 'Escolha uma senha nova e entre novamente.'
               : create || forgot
@@ -367,7 +375,28 @@ function SignIn({
             ))}
         </Card>
       )}
-      {!recovery && !busy && (
+      {!client && (
+        <>
+          <Button label="Explorar demonstração" press={demo} />
+          <Text style={[s.muted, { textAlign: 'center' }]}>
+            Dados fictícios, sem cadastro nem instalação.
+          </Text>
+          <Card>
+            {highlights.map(([icon, title, text]) => (
+              <View key={title} style={s.row}>
+                <View style={s.square}>
+                  <Icon name={icon} tint={color.brand} />
+                </View>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={s.body}>{title}</Text>
+                  <Text style={s.muted}>{text}</Text>
+                </View>
+              </View>
+            ))}
+          </Card>
+        </>
+      )}
+      {client && !recovery && !busy && (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Explorar demonstração"
