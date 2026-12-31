@@ -36,7 +36,14 @@
           "faceIDPermission": "Use o Face ID para desbloquear suas finanças."
         }
       ],
-      "expo-notifications",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/brand-notification.png",
+          "color": "#087F68"
+        }
+      ],
+      "./plugins/with-androidx-core.js",
       "expo-sharing",
       "expo-web-browser"
     ],

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AppState, Platform, Text, View } from 'react-native';
+import { AppState, Platform, Switch, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { isRunningInExpoGo } from 'expo';
 import Constants from 'expo-constants';
@@ -316,20 +316,21 @@ export function Alerts() {
           )}
           <Text style={s.muted}>
             Às 9h · até 60 próximos avisos, renovados ao abrir o aplicativo.
-            Desmarque todos para desligar.
+            Desative todos para desligar.
           </Text>
           {(Object.keys(titles) as AlertKind[]).map((kind) => {
             const on = prefs.enabled.includes(kind);
             return (
-              <LinkText
+              <Toggle
                 key={kind}
-                label={(on ? '✓ ' : '○ ') + titles[kind]}
-                press={() =>
+                label={titles[kind]}
+                value={on}
+                change={(value) =>
                   set({
                     ...prefs,
-                    enabled: on
-                      ? prefs.enabled.filter((k) => k !== kind)
-                      : [...prefs.enabled, kind],
+                    enabled: value
+                      ? [...prefs.enabled, kind]
+                      : prefs.enabled.filter((k) => k !== kind),
                   })
                 }
               />
@@ -344,8 +345,8 @@ export function Alerts() {
               />
               {prefs.remote && (
                 <>
-                  <LinkText label={(prefs.bank ? '✓ ' : '○ ') + 'Avisos do Open Finance'}
-                    press={() => set({ ...prefs, bank: !prefs.bank })} />
+                  <Toggle label="Avisos do Open Finance" value={!!prefs.bank}
+                    change={(bank) => set({ ...prefs, bank })} />
                   <Text style={s.muted}>Receba lembretes e avisos bancários mesmo com o app fechado. O aviso não mostra valores nem instituições. Para interromper, desative e salve ou saia da conta com internet.</Text>
                   <LinkText label={testing ? 'Agendando…' : 'Testar push após salvar'} disabled={testing} press={sendTest} />
                 </>
@@ -361,6 +362,16 @@ export function Alerts() {
       )}
       {!!info && <Text style={s.muted}>{info}</Text>}
     </Card>
+  );
+}
+
+function Toggle({ label, value, change }: { label: string; value: boolean; change: (value: boolean) => void }) {
+  const { color, s } = useTheme();
+  return (
+    <View style={s.row}>
+      <Text style={[s.body, { flex: 1 }]}>{label}</Text>
+      <Switch accessibilityLabel={label} value={value} trackColor={{ true: color.brand }} onValueChange={change} />
+    </View>
   );
 }
 

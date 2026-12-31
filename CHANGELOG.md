@@ -124,6 +124,7 @@ As notas abaixo detalham as fases da mais recente para a mais antiga.
 - Política de Privacidade e Termos de Uso no app e em endereços públicos, ainda em versão preliminar.
 - Confirmação de cadastro e recuperação de senha com retorno ao app pelo celular.
 - Destino do push configurável por ambiente. A migração correspondente ainda não foi aplicada no Supabase.
+- Correção da digital no Android 9 e 10, ícone próprio nos avisos e interruptores nos lembretes agendados. Falta validar em uma nova build.
 - Código organizado por funcionalidade e testes de interface dos fluxos da demonstração.
 - [Validação pendente](docs/qa/testes-pendentes.md) em aparelho físico.
 
