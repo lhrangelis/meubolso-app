@@ -82,7 +82,7 @@ Registre cada instituição separadamente. Compare Mercado Pago, Nubank e Santan
 - [ ] **S04 · Login Google na nova build.** Entre com o Google, cancele uma tentativa e repita. Parte desse código mudou junto com a correção.
 - [ ] **S05 · Novo destino do push.** Somente depois de P01 a P04, aplique `20261229120000_push_destino.sql` e cadastre a URL em `financas.push_target` na mesma sessão, conforme o [guia](../configuracao.md). Sem a URL, os envios falham. Repita P03 em seguida.
 
-- [ ] **S06 · Exclusão de conta.** Aplique `20261229150000_excluir_conta.sql` e use somente contas descartáveis, uma com senha e outra só com Google. Confira cancelamento, senha errada e escolha de outra conta Google. Repita o Google em aparelho sem biometria, porque o app não deve sair da conta ao abrir o navegador. Após excluir, espere a volta ao acesso, a recusa do login anterior e a ausência de avisos. Confirme que outra conta de QA continua intacta.
+- [ ] **S06 · Exclusão de conta.** A migração `20261229150000_excluir_conta.sql` já está aplicada no Supabase. Use somente contas descartáveis, uma com senha e outra só com Google. Confira cancelamento, senha errada e escolha de outra conta Google. Repita o Google em aparelho sem biometria, porque o app não deve sair da conta ao abrir o navegador. Após excluir, espere a volta ao acesso, a recusa do login anterior e a ausência de avisos. Confirme que outra conta de QA continua intacta.
 
 ## Registro da execução
 
