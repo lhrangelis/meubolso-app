@@ -12,7 +12,7 @@
     "android": {
       "package": "com.luisangelis.meubolso",
       "googleServicesFile": "./google-services.json",
-      "versionCode": 4,
+      "versionCode": 5,
       "adaptiveIcon": {
         "backgroundColor": "#087F68",
         "foregroundImage": "./assets/brand-foreground.png",

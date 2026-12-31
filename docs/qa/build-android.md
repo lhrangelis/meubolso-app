@@ -2,6 +2,17 @@
 
 O perfil **development** permite depuração com expo-dev-client e Metro. O perfil **qa** é um APK interno com JavaScript embarcado, apropriado para O02 e abertura por notificação sem Metro. Ambos usam o ambiente EAS development e o identificador Android com.luisangelis.meubolso, escolhido para o projeto. Confirme o identificador caso já haja um app ou credenciais de assinatura vinculados. Instale uma variante por vez e termine a sincronização antes de trocar.
 
+## APK neste computador
+
+`npm run build:apk` gera `builds/meubolso-<versão>-<código>.apk` para celular, sem enviar o código. Aumente `versionCode` em `app.json` a cada versão instalada. Para o emulador, use `npm run build:apk -- x86_64`.
+
+1. Requer Git, Node.js 24, JDK 17 e Android SDK em `C:/veste-android` (pastas `jdk17` e `sdk`), com plataforma 37.0, build-tools 37.0.0, NDK e CMake. A pasta muda com `MEUBOLSO_ANDROID`.
+2. Mantenha na raiz o `google-services.json` e o `.env.local`. Só as duas variáveis públicas do Supabase entram no APK.
+3. A chave de assinatura é a mesma do EAS. Execute `npx eas-cli@latest credentials -p android`, escolha **qa → credentials.json → Download credentials from EAS to credentials.json** e mova `credentials.json` e `keystore.jks` para `Documentos/MeuBolso-chave`. A pasta muda com `MEUBOLSO_CHAVE`. Nunca envie esses arquivos ao Git.
+4. Sem a chave, o nome termina em `-teste` e o Android recusa a instalação sobre a versão do EAS.
+
+O build roda em uma cópia em `C:/m`, porque o Windows limita caminhos e o NDK falha com acentos. A pasta muda com `MEUBOLSO_COPIA`.
+
 ## Android 1.0.0 · versionCode 4
 
 [Build QA no EAS](https://expo.dev/accounts/lhrangelis/projects/financas/builds/f5fc7ee3-7769-4139-8e94-9e03315492b2) · [Roteiro de instalação e entrega](testes-pendentes.md)

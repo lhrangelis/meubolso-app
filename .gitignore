@@ -56,3 +56,8 @@ google-services.json
 
 # Configurações locais de ferramentas
 /.claude/
+
+# APKs e chave de assinatura locais
+/builds/
+/credentials/
+credentials.json
