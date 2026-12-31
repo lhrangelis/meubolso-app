@@ -2,7 +2,7 @@
 
 [Voltar ao README](README.md)
 
-[Open Finance e notificações](#open-finance-e-notificações) · [Fases 5.2 a 5.13](#fases-52-a-513) · [Fase 5.1](#fase-51) · [Evolução das telas](#evolução-das-telas) · [Linha do tempo](#linha-do-tempo) · [Próximos marcos](#próximos-marcos-planejados)
+[Demonstração pública e calendário](#demonstração-pública-e-calendário) · [Open Finance e notificações](#open-finance-e-notificações) · [Fases 5.2 a 5.13](#fases-52-a-513) · [Fase 5.1](#fase-51) · [Evolução das telas](#evolução-das-telas) · [Linha do tempo](#linha-do-tempo) · [Próximos marcos](#próximos-marcos-planejados)
 
 ## Evolução das telas
 
@@ -102,6 +102,7 @@ O número de versão em `app.json` e `package.json` permaneceu em `1.0.0` durant
 | Aceite no Android | Registro do reteste da Fase 5.1 com o APK de QA. | [`df0852b`](https://github.com/lhrangelis/meubolso-app/commit/df0852b10dd8253f9e56c365413ce94525d45c2e) |
 | [Fases 5.2 a 5.13](#fases-52-a-513) | Conexão pessoal, múltiplas instituições, regras bancárias, transferências e conciliação. | [`bbf5a18`](https://github.com/lhrangelis/meubolso-app/commit/bbf5a189e96d40053d1a0ab4ca73ba8b153ec316) · [`1f8939b`](https://github.com/lhrangelis/meubolso-app/commit/1f8939b9e2c8d62e78b231a08f932ec915f35cd5) |
 | Android 1.0.0 (4) em validação | Google, importação automática no vínculo, central e push. | [`41d1529`](https://github.com/lhrangelis/meubolso-app/commit/41d15298cb41b11a01764096a8bd833f0d0ab319) |
+| [Demonstração pública e calendário](#demonstração-pública-e-calendário) | Site da demonstração com tour, calendário financeiro, exclusão de conta e textos legais. | [`8f38c58`](https://github.com/lhrangelis/meubolso-app/commit/8f38c58) · [`683e0da`](https://github.com/lhrangelis/meubolso-app/commit/683e0da) |
 
 ### Comparar etapas
 
@@ -112,6 +113,19 @@ O número de versão em `app.json` e `package.json` permaneceu em `1.0.0` durant
 - [Da Fase 5 à Fase 5.1](https://github.com/lhrangelis/meubolso-app/compare/20202d70e642fd088b7c09d5ef0379d8493d828f...0e7267859ea5dfa27d138e541327b1f6a9eb7733) - simulação, fila de sincronização, relatórios e revisão de sessão.
 
 As notas abaixo detalham as fases da mais recente para a mais antiga.
+
+## Demonstração pública e calendário
+
+28 a 31 de dezembro de 2026 · Ainda sem nova build Android · [Mudanças desde o Open Finance](https://github.com/lhrangelis/meubolso-app/compare/e691b3a...main)
+
+- Demonstração publicada no GitHub Pages a cada mudança na `main`, depois de tipos, lint e testes. A entrada apresenta o app e um tour opcional percorre quatro telas.
+- Calendário mensal com entradas, contas, faturas, prazos de metas e o menor saldo previsto.
+- Exclusão da própria conta com nova autenticação.
+- Política de Privacidade e Termos de Uso no app e em endereços públicos, ainda em versão preliminar.
+- Confirmação de cadastro e recuperação de senha com retorno ao app pelo celular.
+- Destino do push configurável por ambiente. A migração correspondente ainda não foi aplicada no Supabase.
+- Código organizado por funcionalidade e testes de interface dos fluxos da demonstração.
+- [Validação pendente](docs/qa/testes-pendentes.md) em aparelho físico.
 
 ## Open Finance e notificações
 

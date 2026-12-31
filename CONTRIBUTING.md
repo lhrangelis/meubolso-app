@@ -11,7 +11,7 @@ Adicione pacotes com `npx expo install <pacote>` para receber versões compatív
 ## Branches
 
 - `main` contém a versão publicada. Cada push nela executa as verificações e publica a demonstração.
-- `features` reúne o trabalho em andamento. Pull requests para a `main` executam as mesmas verificações.
+- `features` reúne o trabalho em andamento. Cada push nela e cada pull request executam as mesmas verificações, sem publicar.
 
 ## Commits
 
@@ -42,6 +42,6 @@ Tipos usados: `feat`, `fix`, `docs`, `refactor`, `test`, `ci` e `chore`. Mantenh
 
 ## Antes de enviar
 
-Execute `npm run check`. Inclua testes quando mudar uma regra financeira, uma função do servidor ou uma migração.
+Execute `npm run check`. Se mudar uma tela da demonstração, execute também `npm run demo:build` e `npm run test:e2e`, que precisa do Google Chrome instalado. Inclua testes quando mudar uma regra financeira, uma função do servidor ou uma migração.
 
 Nunca envie `.env.local`, chaves de serviço, tokens ou dados financeiros reais.

@@ -7,6 +7,10 @@ node_modules/
 .expo/
 dist/
 web-build/
+
+# Testes de interface
+test-results/
+playwright-report/
 expo-env.d.ts
 
 # Native

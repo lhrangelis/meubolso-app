@@ -21,8 +21,8 @@ Aplicativo de finanças pessoais para acompanhar o saldo das contas, planejar ga
 - **Regras financeiras separadas da interface.** Saldos, faturas, parcelas e projeções ficam em [src/domain](src/domain), em TypeScript sem dependência do React e com valores em centavos inteiros.
 - **Uso offline.** Uma fila por usuário guarda lançamentos feitos sem conexão e usa recibos para evitar duplicidade no reenvio.
 - **Open Finance.** Edge Functions consultam a Pluggy, e o app ajuda a conciliar saldos, identificar transferências próprias e revisar possíveis duplicatas.
-- **Testes sem serviços externos.** 112 testes cobrem o domínio, as funções do servidor e as migrações SQL, executadas em um PostgreSQL em memória com PGlite.
-- **Publicação automática.** Tipos, lint e testes precisam passar antes de a demonstração ser publicada no GitHub Pages.
+- **Testes sem serviços externos.** 112 testes cobrem o domínio, as funções do servidor e as migrações SQL, executadas em um PostgreSQL em memória com PGlite. Testes de interface percorrem a demonstração no navegador com Playwright.
+- **Publicação automática.** Tipos, lint, testes e fluxos de interface precisam passar antes de a demonstração ser publicada no GitHub Pages.
 
 ## Funcionalidades
 
@@ -49,7 +49,7 @@ Veja os [roteiros e detalhes de uso](docs/guia-de-uso.md).
 | Acesso pessoal | Supabase Auth, Expo SecureStore e LocalAuthentication |
 | Persistência | PostgreSQL, funções SQL e políticas por usuário |
 | Integrações | Pluggy Passport, Supabase Edge Functions, Cron, Expo Notifications e Firebase Cloud Messaging |
-| Qualidade | TypeScript estrito, ESLint, Node Test Runner e PGlite |
+| Qualidade | TypeScript estrito, ESLint, Node Test Runner, PGlite e Playwright |
 
 ## Estrutura do projeto
 
@@ -92,6 +92,13 @@ npm run check
 ```
 
 O comando executa a verificação de tipos, o lint e os testes. Também é possível rodar cada etapa com `npm run typecheck`, `npm run lint` e `npm test`.
+
+Os testes de interface usam a versão web gerada e o Google Chrome instalado:
+
+```bash
+npm run demo:build
+npm run test:e2e
+```
 
 ## Situação do projeto
 
