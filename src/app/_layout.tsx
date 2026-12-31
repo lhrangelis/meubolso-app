@@ -57,7 +57,7 @@ function Navigation() {
                 return (
                   <Pressable
                     accessibilityRole="tab"
-                    accessibilityState={{ selected: active }}
+                    aria-selected={active}
                     accessibilityLabel={title}
                     key={href}
                     onPress={() => {
