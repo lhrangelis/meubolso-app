@@ -116,7 +116,7 @@ As notas abaixo detalham as fases da mais recente para a mais antiga.
 
 ## Demonstração pública e calendário
 
-28 a 31 de dezembro de 2026 · Ainda sem nova build Android · [Mudanças desde o Open Finance](https://github.com/lhrangelis/meubolso-app/compare/e691b3a...main)
+28 a 31 de dezembro de 2026 · APK 5 validado no Android 9 · [Mudanças desde o Open Finance](https://github.com/lhrangelis/meubolso-app/compare/e691b3a...main)
 
 - Demonstração publicada no GitHub Pages a cada mudança na `main`, depois de tipos, lint e testes. A entrada apresenta o app e um tour opcional percorre quatro telas.
 - Calendário mensal com entradas, contas, faturas, prazos de metas e o menor saldo previsto.
@@ -124,7 +124,7 @@ As notas abaixo detalham as fases da mais recente para a mais antiga.
 - Política de Privacidade e Termos de Uso no app e em endereços públicos, ainda em versão preliminar.
 - Confirmação de cadastro e recuperação de senha com retorno ao app pelo celular.
 - Destino do push configurável por ambiente. A migração correspondente ainda não foi aplicada no Supabase.
-- Correção da digital no Android 9 e 10, ícone próprio nos avisos e interruptores nos lembretes agendados. Falta validar em uma nova build.
+- Correção da digital no Android 9 e 10, ícone próprio nos avisos e interruptores nos lembretes agendados. Conferidos no APK 5, no Android 9.
 - Código organizado por funcionalidade e testes de interface dos fluxos da demonstração.
 - [Validação pendente](docs/qa/testes-pendentes.md) em aparelho físico.
 
