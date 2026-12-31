@@ -49,3 +49,6 @@ google-services.json
 # Evidências locais de QA
 /docs/qa/evidencias/
 /MeuBolso-QA*.zip
+
+# Configurações locais de ferramentas
+/.claude/
